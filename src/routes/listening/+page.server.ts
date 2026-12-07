@@ -14,7 +14,7 @@ export const load: PageServerLoad = async (event) => {
 
 	const [rows, access] = await Promise.all([loadListenerArtefacts(userId), listenerAccess(userId)]);
 	if (rows.length === 0) {
-		if (access.albums > 0) throw redirect(303, listenerPaths.albums);
+		if (access.albums > 0) throw redirect(303, listenerPaths.music);
 		if (access.walk) throw redirect(303, listenerPaths.walk);
 	}
 

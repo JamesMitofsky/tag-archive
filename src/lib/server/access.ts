@@ -21,7 +21,18 @@ import {
  * none. Nothing else sets one, and `sessionPass` refuses to on a response the
  * CDN might cache (see `mayIssuePass`): a `Set-Cookie` stored at the edge
  * would hand one visitor's pass to everyone who fetched the same URL.
+ *
+ * One place takes a pass away: signing out (#lib/server/closePassOnSignOut).
  */
+
+/**
+ * The pass cookie's attributes, but for its lifetime. Shared by every write of
+ * the cookie, the expiry at sign-out included: a browser only lets a
+ * `Set-Cookie` replace a cookie with the same name, path and domain.
+ */
+export function passCookieAttributes() {
+	return { path: '/', httpOnly: true, sameSite: 'lax', secure: !dev } as const;
+}
 
 function secret(): string {
 	const value = BETTER_AUTH_SECRET;
@@ -38,10 +49,7 @@ export function readPass(cookies: Cookies, now = Date.now()): Promise<Pass | nul
 export async function issuePass(cookies: Cookies, kind: PassKind, now = Date.now()): Promise<Pass> {
 	const { token, pass } = await mintPass(secret(), kind, now, PASS_TTL_MS);
 	cookies.set(PASS_COOKIE, token, {
-		path: '/',
-		httpOnly: true,
-		sameSite: 'lax',
-		secure: !dev,
+		...passCookieAttributes(),
 		maxAge: Math.floor(PASS_TTL_MS / 1000)
 	});
 	return pass;

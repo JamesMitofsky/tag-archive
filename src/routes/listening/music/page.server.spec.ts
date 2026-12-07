@@ -62,7 +62,7 @@ const as = (id: string) => ({ listener: { id, email: `${id}@test`, role: 'listen
 const keeper = { user: { id: 'admin', email: 'a@test', role: 'admin' } };
 const tapped = { pass: { kind: 't', issuedAt: 0, expiresAt: Infinity } };
 
-describe('/listening/albums', () => {
+describe('/listening/music', () => {
 	it('shows a listener their albums alone, uncached, with the nav’s counts', async () => {
 		const { data, headers } = await run(loadAlbums, as('lena'));
 		expect(headers['cache-control']).toBe('private, no-store');
@@ -77,15 +77,15 @@ describe('/listening/albums', () => {
 		});
 	});
 
-	it('sends a keeper or a garden visitor to /albums, anyone else to the locked page', async () => {
+	it('sends a keeper or a garden visitor to /music, anyone else to the locked page', async () => {
 		for (const locals of [keeper, tapped]) {
-			expect((await run(loadAlbums, locals)).thrown).toMatchObject({ location: '/albums' });
+			expect((await run(loadAlbums, locals)).thrown).toMatchObject({ location: '/music' });
 		}
 		expect((await run(loadAlbums, {})).thrown).toMatchObject({ location: '/locked' });
 	});
 });
 
-describe('/listening/albums/[id]', () => {
+describe('/listening/music/[id]', () => {
 	it('plays an album the listener was given', async () => {
 		const { data, headers } = await run(loadAlbum, as('lena'), { id: '1' });
 		expect(headers['cache-control']).toBe('private, no-store');
@@ -96,17 +96,17 @@ describe('/listening/albums/[id]', () => {
 		for (const id of ['2', '999', 'x', '0', '1.5']) {
 			expect((await run(loadAlbum, as('lena'), { id })).thrown, id).toMatchObject({
 				status: 303,
-				location: '/listening/albums'
+				location: '/listening/music'
 			});
 		}
 	});
 
-	it('sends a keeper to the same album on /albums', async () => {
+	it('sends a keeper to the same album on /music', async () => {
 		expect((await run(loadAlbum, keeper, { id: '2' })).thrown).toMatchObject({
-			location: '/albums/2'
+			location: '/music/2'
 		});
 		expect((await run(loadAlbum, keeper, { id: 'x' })).thrown).toMatchObject({
-			location: '/albums'
+			location: '/music'
 		});
 	});
 });

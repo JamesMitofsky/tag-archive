@@ -14,6 +14,6 @@
 <main
 	class="mx-auto flex min-h-screen w-full max-w-md flex-col gap-6 px-4 pt-chrome pb-16 md:pt-24"
 >
-	<BackButton href={listenerPaths.albums} />
+	<BackButton href={listenerPaths.music} />
 	<AlbumDetail album={data.album} />
 </main>

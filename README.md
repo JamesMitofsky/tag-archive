@@ -107,7 +107,7 @@ Image rows are written when an upload is _finalized_, before any set exists, so
 still filling in, until it attaches them on save. Ones left unattached for a day
 are swept with their objects.
 
-**Albums** are recorded music uploaded track by track (see [Albums](#albums)).
+**Albums** are recorded music uploaded track by track (see [Music](#music)).
 Two tables:
 
 `album` — one row per album:
@@ -431,20 +431,20 @@ was opened (another admin's save, an approval). Saving from an out-of-date page
 would otherwise overwrite fields nobody re-read and delete photographs added in
 the meantime.
 
-### Albums
+### Music
 
-An **album** is recorded music: an ordered set of tracks with a title, an
+The Music section holds **albums**. An **album** is recorded music: an ordered set of tracks with a title, an
 optional artist, description and event, and a date (exact, month, year, or
 "No date", as for an artefact). Only signed-in keepers upload albums, at
-`/keeper/albums/new`; there is no public submit. An admin's album lands vetted,
-a contributor's waits in the review queue (`/keeper/settings/review/albums`).
-Keepers browse albums at `/keeper/albums` (each album's page has a player and
+`/keeper/music/new`; there is no public submit. An admin's album lands vetted,
+a contributor's waits in the review queue (`/keeper/settings/review/music`).
+Keepers browse albums at `/keeper/music` (each album's page has a player and
 its files), where admins also edit and delete them.
 
-The public section is `/albums`: a cloud of albums like the other sections,
+The public section is `/music`: a cloud of albums like the other sections,
 searched across title, artist, event, description, date and **every track's
 title**, so a search for a song finds its album. Opening one lists its tracks
-and leads on to `/albums/<id>`, the album's player. That player is
+and leads on to `/music/<id>`, the album's player. That player is
 `src/lib/components/AlbumPlayer.svelte`, the garden meditation's player made
 general: `/meditation-walk` still plays its static chapters through it.
 
@@ -474,9 +474,8 @@ The bucket and its CORS rule are the photographs': nothing new to configure.
 `/api/dataset` publishes each track as `id`, `title`, `url` and `duration`
 only; who uploaded it and the device's file name stay with keepers.
 
-The nav's Albums button and the search field's mark are typeset until their
-drawings exist at `static/drawing/icons/albums.webp` and
-`static/drawing/text/albums.webp` (see `Drawing.svelte`).
+The nav's Music button and the search field's mark are drawn, at
+`static/drawing/icons/music.webp` and `static/drawing/text/music.webp`.
 
 #### Sweeps
 
@@ -622,8 +621,8 @@ in `src/lib/roles.ts`:
 garden, so a listener's pass (kind `l`) opens only their own pages, everything
 under `/listening`, which show what was chosen for their account (see
 [Data model](#data-model)): `/listening` draws their artefacts in the same cloud
-as `/`, `/listening/albums` their albums as `/albums` does, with a player at
-`/listening/albums/<id>`, and `/listening/meditation-walk` the walk. Their pages
+as `/`, `/listening/music` their albums as `/music` does, with a player at
+`/listening/music/<id>`, and `/listening/meditation-walk` the walk. Their pages
 carry a nav to whichever of these they were given, and `/listening` sends a
 listener with no artefacts on to what they do have. Admins choose all of it at
 **Settings → Accounts**, from the listener's row.

@@ -3,6 +3,7 @@
 	import BackButton from '#lib/components/BackButton.svelte';
 	import FieldError from '#lib/components/FieldError.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { UnsavedChanges } from '#lib/unsavedChanges.svelte.ts';
 	import UserPlusIcon from 'phosphor-svelte/lib/UserPlusIcon';
 	import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon';
 	import CircleNotchIcon from 'phosphor-svelte/lib/CircleNotchIcon';
@@ -20,6 +21,7 @@
 
 	const validator = createValidator(createNewUserSuite(), () => serverErrors);
 	let formEl = $state<HTMLFormElement>();
+	const unsaved = new UnsavedChanges();
 	let submitting = $state(false);
 
 	function revalidate() {
@@ -40,7 +42,7 @@
 </svelte:head>
 
 <main class="relative min-h-dvh overflow-x-hidden px-4 py-8 sm:py-12">
-	<UnsavedChangesGuard form={formEl} />
+	<UnsavedChangesGuard {unsaved} />
 	<div class="relative z-10 mx-auto w-full max-w-2xl">
 		<BackButton class="mb-6" />
 
@@ -87,9 +89,10 @@
 					method="POST"
 					action="?/createUser"
 					bind:this={formEl}
+					{@attach unsaved.form}
 					oninput={revalidate}
 					onfocusout={markTouched}
-					use:enhance={({ formData, cancel }) => {
+					use:enhance={unsaved.enhance(({ formData, cancel }) => {
 						validator.revealAll();
 						if (!validator.run(parseCreateUserForm(formData))) {
 							cancel();
@@ -100,7 +103,7 @@
 							await update();
 							submitting = false;
 						};
-					}}
+					})}
 					class="mt-6 space-y-5"
 				>
 					<div>

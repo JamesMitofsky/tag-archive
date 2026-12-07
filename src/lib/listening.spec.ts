@@ -19,11 +19,11 @@ describe('listenerNavLinks', () => {
 	it('leads to each kind of thing given, in the public nav’s order', () => {
 		expect(listenerNavLinks(access(2, 1, true)).map((l) => l.href)).toEqual([
 			listenerPaths.artefacts,
-			listenerPaths.albums,
+			listenerPaths.music,
 			listenerPaths.walk
 		]);
 		expect(listenerNavLinks(access(0, 1, true)).map((l) => l.href)).toEqual([
-			listenerPaths.albums,
+			listenerPaths.music,
 			listenerPaths.walk
 		]);
 	});

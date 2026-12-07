@@ -103,7 +103,7 @@ describe('/listening', () => {
 		const as = (id: string) => ({ listener: { id, email: `${id}@test`, role: 'listener' } });
 		expect((await run(as('lou'))).thrown).toMatchObject({
 			status: 303,
-			location: '/listening/albums'
+			location: '/listening/music'
 		});
 		expect((await run(as('wren'))).thrown).toMatchObject({
 			status: 303,

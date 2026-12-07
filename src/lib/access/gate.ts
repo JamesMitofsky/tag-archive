@@ -93,8 +93,8 @@ export function isOpenPath(pathname: string): boolean {
  * each kind of thing an admin can give them (#lib/listening):
  *
  *   /listening                      their artefacts
- *   /listening/albums               their albums
- *   /listening/albums/<id>          one album's player
+ *   /listening/music                their albums
+ *   /listening/music/<id>           one album's player
  *   /listening/meditation-walk      the walk
  *
  * Named one by one, not everything under /listening, so that a page added
@@ -105,7 +105,7 @@ export function isOpenPath(pathname: string): boolean {
  * leaves the choosing to them.
  */
 const LISTENER_PAGES = new RegExp(
-	`^${LISTENER_PATH}(?:/albums(?:/[1-9][0-9]*)?|/meditation-walk)?$`
+	`^${LISTENER_PATH}(?:/music(?:/[1-9][0-9]*)?|/meditation-walk)?$`
 );
 
 /**

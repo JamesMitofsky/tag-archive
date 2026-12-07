@@ -15,6 +15,7 @@
 	import { createValidator } from '#lib/validation/client.svelte.ts';
 	import FieldError from '#lib/components/FieldError.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { UnsavedChanges } from '#lib/unsavedChanges.svelte.ts';
 	import type { ImageSetFormValues } from './+page.server';
 	import type { ActionData, PageData } from './$types';
 
@@ -40,6 +41,7 @@
 	// Isomorphic validation: same vest suite here (live, per-field) and on the server.
 	const validator = createValidator(createImageSetSuite(), () => errors);
 	let formEl = $state<HTMLFormElement>();
+	const unsaved = new UnsavedChanges();
 	function revalidate() {
 		if (formEl) validator.run(parseImageSetForm(new FormData(formEl)));
 	}
@@ -105,7 +107,7 @@
 
 <main class="relative min-h-dvh overflow-x-hidden px-4 py-8 sm:py-12">
 	<!-- Off while deleting: the redirect afterwards isn't leaving edits behind. -->
-	<UnsavedChangesGuard form={formEl} enabled={!deleting} />
+	<UnsavedChangesGuard {unsaved} enabled={!deleting} />
 	<div class="relative z-10 mx-auto w-full max-w-2xl">
 		<!-- The edit form is a sheet of paper, like the set's own page. -->
 		<BackButton class="mb-6" />
@@ -117,9 +119,10 @@
 				action="?/updateImageSet"
 				class="space-y-5"
 				bind:this={formEl}
+				{@attach unsaved.form}
 				oninput={revalidate}
 				onfocusout={markTouched}
-				use:enhance={({ formData, cancel }) => {
+				use:enhance={unsaved.enhance(({ formData, cancel }) => {
 					// The button waits for uploads, but an Enter key press in a field
 					// doesn't ask it.
 					if (uploading || failedUploads > 0) {
@@ -136,7 +139,7 @@
 						await update();
 						submitting = false;
 					};
-				}}
+				})}
 			>
 				<!-- Each photograph rides along as its own hidden field, in display order. -->
 				{#each imageIds as id (id)}

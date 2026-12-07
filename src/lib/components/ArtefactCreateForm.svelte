@@ -23,6 +23,7 @@
 	import { createValidator } from '#lib/validation/client.svelte.ts';
 	import FieldError from '#lib/components/FieldError.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { UnsavedChanges } from '#lib/unsavedChanges.svelte.ts';
 	import { rememberPeople } from '#lib/rememberedPeople.ts';
 
 	// The new-artefact form, shared by the public /contribute page and the
@@ -86,6 +87,7 @@
 	// svelte-ignore state_referenced_locally
 	const validator = createValidator(createArtefactSuite({ requireLocation }), () => errors);
 	let formEl = $state<HTMLFormElement>();
+	const unsaved = new UnsavedChanges();
 	function revalidate() {
 		if (formEl) validator.run(parseArtefactForm(new FormData(formEl)));
 		scheduleDraft();
@@ -287,7 +289,7 @@
 />
 
 <UnsavedChangesGuard
-	form={formEl}
+	{unsaved}
 	dirty={scanBusy || scanPending || scanFailed > 0}
 	onDiscard={closeDraft}
 />
@@ -300,9 +302,10 @@
 	action="?/createArtefact"
 	novalidate
 	bind:this={formEl}
+	{@attach unsaved.form}
 	oninput={revalidate}
 	onfocusout={markTouched}
-	use:enhance={({ formData, cancel }) => {
+	use:enhance={unsaved.enhance(({ formData, cancel }) => {
 		unreachable = false;
 		validator.revealAll();
 		const valid = validator.run(parseArtefactForm(formData));
@@ -328,7 +331,7 @@
 			await update();
 			submitting = false;
 		};
-	}}
+	})}
 >
 	{#if restored}
 		<div

@@ -45,7 +45,7 @@
 			</div>
 			{#if isAdmin}
 				<a
-					href="/keeper/albums/{album.id}/edit"
+					href="/keeper/music/{album.id}/edit"
 					aria-label="Edit {album.title}"
 					title="Edit album"
 					class="inline-flex shrink-0 items-center rounded-full border border-white/40 bg-white/25 p-2 text-sm text-gray-700 shadow-sm backdrop-blur-md transition hover:bg-white/40 hover:text-gray-900"

@@ -205,9 +205,9 @@
 			blurb: 'Photographs uploaded together, often from an event.'
 		},
 		{
-			href: '/keeper/albums',
+			href: '/keeper/music',
 			icon: VinylRecordIcon,
-			label: 'Albums',
+			label: 'Music',
 			blurb: 'Recorded music, uploaded track by track.'
 		},
 		{

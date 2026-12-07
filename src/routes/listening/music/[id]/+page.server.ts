@@ -10,11 +10,11 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async (event) => {
 	const id = Number(event.params.id);
 	const valid = Number.isSafeInteger(id) && id > 0;
-	const userId = listenerPage(event, valid ? `/albums/${id}` : '/albums');
-	if (!valid) throw redirect(303, listenerPaths.albums);
+	const userId = listenerPage(event, valid ? `/music/${id}` : '/music');
+	if (!valid) throw redirect(303, listenerPaths.music);
 
 	const [albums, access] = await Promise.all([loadListenerAlbums(userId), listenerAccess(userId)]);
 	const album = albums.find((a) => a.id === id);
-	if (!album) throw redirect(303, listenerPaths.albums);
+	if (!album) throw redirect(303, listenerPaths.music);
 	return { album, access };
 };

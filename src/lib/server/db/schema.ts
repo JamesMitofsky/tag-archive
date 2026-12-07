@@ -360,7 +360,7 @@ export const image = sqliteTable(
  * An album: recorded music uploaded as an ordered set of tracks, with a title,
  * an optional artist, description and event, and a partial date. Its own kind
  * of entry beside artefacts and image sets, with its own public section
- * (/albums). Keepers upload albums (see #lib/server/albums); a contributor's
+ * (/music). Keepers upload albums (see #lib/server/albums); a contributor's
  * lands as a proposed addition and waits in the review queue like the rest.
  *
  * `artist` is free text ("The Garden Choir", "Yaddiya & friends") rather than

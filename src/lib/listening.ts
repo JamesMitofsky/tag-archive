@@ -8,7 +8,7 @@ import type { NavLink } from '#lib/components/PublicNav.svelte';
  */
 export const listenerPaths = {
 	artefacts: LISTENER_PATH,
-	albums: `${LISTENER_PATH}/albums`,
+	music: `${LISTENER_PATH}/music`,
 	walk: `${LISTENER_PATH}/meditation-walk`
 } as const;
 
@@ -31,12 +31,11 @@ export function listenerNavLinks(access: ListenerAccess): NavLink[] {
 		});
 	}
 	if (access.albums > 0) {
-		// Typeset until its drawing is added at this path (see Drawing).
 		links.push({
-			href: listenerPaths.albums,
-			label: 'Albums',
-			src: '/drawing/icons/albums.webp',
-			text: 'Albums'
+			href: listenerPaths.music,
+			label: 'Music',
+			src: '/drawing/icons/music.webp',
+			text: 'Music'
 		});
 	}
 	if (access.walk) {

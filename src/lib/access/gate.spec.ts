@@ -54,8 +54,8 @@ describe('accessDecision (no pass)', () => {
 		'/contribute',
 		'/contribute/images',
 		'/meditation-walk',
-		'/albums',
-		'/albums/3',
+		'/music',
+		'/music/3',
 		'/demo'
 	])('sends a page view of %s to the locked page', (path) => {
 		expect(page(path)).toBe('redirect');
@@ -382,10 +382,10 @@ describe('passOpens (a listener’s pass)', () => {
 			LISTENER_PATH,
 			`${LISTENER_PATH}/`,
 			`${LISTENER_PATH}/__data.json`,
-			listenerPaths.albums,
-			`${listenerPaths.albums}/__data.json`,
-			`${listenerPaths.albums}/3`,
-			`${listenerPaths.albums}/12/__data.json`,
+			listenerPaths.music,
+			`${listenerPaths.music}/__data.json`,
+			`${listenerPaths.music}/3`,
+			`${listenerPaths.music}/12/__data.json`,
 			listenerPaths.walk,
 			`${listenerPaths.walk}/__data.json`
 		]) {
@@ -409,12 +409,12 @@ describe('passOpens (a listener’s pass)', () => {
 			'/audio/meditation-walk/01%20-%20INTRODUCTION.mp3',
 			`${LISTENER_PATH}x`,
 			`${LISTENER_PATH}/other`,
-			`${listenerPaths.albums}/0`,
-			`${listenerPaths.albums}/x`,
-			`${listenerPaths.albums}/3/edit`,
+			`${listenerPaths.music}/0`,
+			`${listenerPaths.music}/x`,
+			`${listenerPaths.music}/3/edit`,
 			`${listenerPaths.walk}/1`,
-			'/albums',
-			'/albums/3'
+			'/music',
+			'/music/3'
 		]) {
 			expect(passOpens(listener, path), path).toBe(false);
 		}
@@ -436,8 +436,8 @@ describe('passOpens (a listener’s pass)', () => {
 		expect(pages).toEqual(
 			[
 				listenerPaths.artefacts,
-				listenerPaths.albums,
-				`${listenerPaths.albums}/7`,
+				listenerPaths.music,
+				`${listenerPaths.music}/7`,
 				listenerPaths.walk
 			].sort()
 		);
@@ -679,8 +679,8 @@ describe('gateRequest (edge)', () => {
 			const token = await listener();
 			for (const path of [
 				LISTENER_PATH,
-				`${LISTENER_PATH}/albums`,
-				`${LISTENER_PATH}/albums/3`,
+				`${LISTENER_PATH}/music`,
+				`${LISTENER_PATH}/music/3`,
 				`${LISTENER_PATH}/meditation-walk`,
 				`${LISTENER_PATH}/`
 			]) {
@@ -717,8 +717,8 @@ describe('gateRequest (edge)', () => {
 				'/images',
 				'/contribute',
 				'/meditation-walk',
-				'/albums',
-				'/albums/3'
+				'/music',
+				'/music/3'
 			]) {
 				const res = await gateRequest(request(path), () => token, SECRET);
 				expect(res?.status, path).toBe(303);
@@ -734,7 +734,7 @@ describe('gateRequest (edge)', () => {
 				'/api/scans',
 				'/api/tracks/upload-url',
 				'/events/__data.json',
-				'/albums/__data.json',
+				'/music/__data.json',
 				'/artefacts/a.webp',
 				'/audio/meditation-walk/01.mp3'
 			]) {

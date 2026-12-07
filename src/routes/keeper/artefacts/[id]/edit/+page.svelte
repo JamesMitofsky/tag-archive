@@ -23,6 +23,7 @@
 	import { createValidator } from '#lib/validation/client.svelte.ts';
 	import FieldError from '#lib/components/FieldError.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { UnsavedChanges } from '#lib/unsavedChanges.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -39,6 +40,7 @@
 	// Isomorphic validation: same vest suite here (live, per-field) and on the server.
 	const validator = createValidator(createArtefactSuite(), () => errors);
 	let formEl = $state<HTMLFormElement>();
+	const unsaved = new UnsavedChanges();
 	function revalidate() {
 		if (formEl) validator.run(parseArtefactForm(new FormData(formEl)));
 	}
@@ -111,7 +113,7 @@
 </svelte:head>
 
 <main class="relative min-h-dvh overflow-x-hidden px-4 py-8 sm:py-12">
-	<UnsavedChangesGuard form={formEl} dirty={scanPending || scanFailed > 0} />
+	<UnsavedChangesGuard {unsaved} dirty={scanPending || scanFailed > 0} />
 	<div class="relative z-10 mx-auto w-full max-w-2xl">
 		<!-- The edit form is a sheet of paper, like the artefact pages. -->
 		<BackButton class="mb-6" />
@@ -124,9 +126,10 @@
 				class="space-y-5"
 				novalidate
 				bind:this={formEl}
+				{@attach unsaved.form}
 				oninput={revalidate}
 				onfocusout={markTouched}
-				use:enhance={({ formData, cancel }) => {
+				use:enhance={unsaved.enhance(({ formData, cancel }) => {
 					// As on the create form: the button is never disabled for an
 					// incomplete form, so that pressing it can say what is missing.
 					validator.revealAll();
@@ -143,7 +146,7 @@
 						await update();
 						submitting = false;
 					};
-				}}
+				})}
 			>
 				<div>
 					<label for="artefact" class="block text-sm font-medium text-gray-700">

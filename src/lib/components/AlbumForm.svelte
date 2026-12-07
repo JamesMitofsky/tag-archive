@@ -8,6 +8,7 @@
 	import FieldError from '#lib/components/FieldError.svelte';
 	import TrackUploader from '#lib/components/TrackUploader.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { UnsavedChanges } from '#lib/unsavedChanges.svelte.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
 	import { Textarea } from '#lib/components/ui/textarea/index.ts';
 	import type { UploadedTrack } from '#lib/albums/types.ts';
@@ -15,7 +16,7 @@
 	import { createValidator } from '#lib/validation/client.svelte.ts';
 	import { createAlbumSuite, parseAlbumForm, type AlbumFormValues } from '#lib/validation/album.ts';
 
-	// The album form, shared by /keeper/albums/new and an album's edit page.
+	// The album form, shared by /keeper/music/new and an album's edit page.
 	// Each page posts to its own action, which decides what becomes of the
 	// album; this only collects and validates the fields. Tracks upload as soon
 	// as they are picked (see TrackUploader), which writes the track fields;
@@ -68,6 +69,7 @@
 	// Isomorphic validation: same vest suite here (live, per-field) and on the server.
 	const validator = createValidator(createAlbumSuite(), () => errors);
 	let formEl = $state<HTMLFormElement>();
+	const unsaved = new UnsavedChanges();
 	function revalidate() {
 		if (formEl) validator.run(parseAlbumForm(new FormData(formEl)));
 	}
@@ -119,7 +121,7 @@
 	const inkButton = 'bg-[#14120f] text-white transition hover:bg-[#33302a]';
 </script>
 
-<UnsavedChangesGuard form={formEl} enabled={guard} dirty={uploading} />
+<UnsavedChangesGuard {unsaved} enabled={guard} dirty={uploading} />
 <!-- novalidate: every error is revealed at once on submit, not the browser's first bubble. -->
 <form
 	class="space-y-5"
@@ -127,9 +129,10 @@
 	{action}
 	novalidate
 	bind:this={formEl}
+	{@attach unsaved.form}
 	oninput={revalidate}
 	onfocusout={markTouched}
-	use:enhance={({ formData, cancel }) => {
+	use:enhance={unsaved.enhance(({ formData, cancel }) => {
 		// The button waits for uploads, but an Enter key press in a field doesn't ask it.
 		if (uploading || failedUploads > 0 || busy) {
 			cancel();
@@ -145,7 +148,7 @@
 			await update();
 			submitting = false;
 		};
-	}}
+	})}
 >
 	{#if version !== undefined}
 		<!-- The version of the album this page shows: the save is refused once it

@@ -80,23 +80,23 @@ describe('getParentRoute & getRouteTitle', () => {
 	});
 
 	it('places the album pages beside the image pages', () => {
-		expect(getParentRoute('/albums')).toEqual({ href: '/', label: 'Home' });
-		expect(getParentRoute('/albums/4')).toEqual({ href: '/albums', label: 'Albums' });
-		expect(getParentRoute('/keeper/albums')).toEqual({ href: '/keeper', label: 'Cloud Keeper' });
-		expect(getParentRoute('/keeper/albums/new')).toEqual({
-			href: '/keeper/albums',
-			label: 'Albums'
+		expect(getParentRoute('/music')).toEqual({ href: '/', label: 'Home' });
+		expect(getParentRoute('/music/4')).toEqual({ href: '/music', label: 'Music' });
+		expect(getParentRoute('/keeper/music')).toEqual({ href: '/keeper', label: 'Cloud Keeper' });
+		expect(getParentRoute('/keeper/music/new')).toEqual({
+			href: '/keeper/music',
+			label: 'Music'
 		});
-		expect(getParentRoute('/keeper/albums/4')).toEqual({ href: '/keeper/albums', label: 'Albums' });
-		expect(getParentRoute('/keeper/albums/4/edit')).toEqual({
-			href: '/keeper/albums/4',
+		expect(getParentRoute('/keeper/music/4')).toEqual({ href: '/keeper/music', label: 'Music' });
+		expect(getParentRoute('/keeper/music/4/edit')).toEqual({
+			href: '/keeper/music/4',
 			label: 'Album'
 		});
-		expect(getParentRoute('/keeper/settings/review/albums')).toEqual({
+		expect(getParentRoute('/keeper/settings/review/music')).toEqual({
 			href: '/keeper/settings/review',
 			label: 'Review Queue'
 		});
-		expect(getRouteTitle('/keeper/albums/4/edit')).toBe('Edit Album');
+		expect(getRouteTitle('/keeper/music/4/edit')).toBe('Edit Album');
 	});
 
 	it('infers parent route and label for dynamic routes with IDs', () => {

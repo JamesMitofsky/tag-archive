@@ -104,7 +104,7 @@
 					</section>
 
 					<section>
-						<h2 class={sectionHeading}>Albums</h2>
+						<h2 class={sectionHeading}>Music</h2>
 						<ul class="mt-2 divide-y divide-gray-200 border-y border-gray-200">
 							{#each data.albums as choice (choice.id)}
 								<li>

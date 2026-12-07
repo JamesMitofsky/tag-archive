@@ -14,30 +14,29 @@
 </script>
 
 <svelte:head>
-	<title>Albums · Listening · TAG Archive</title>
+	<title>Music · Listening · TAG Archive</title>
 </svelte:head>
 
 <CardCloud
 	{load}
 	filter={filterAlbums}
 	dateOf={(item) => item.date}
-	ariaLabel="Search albums"
+	ariaLabel="Search music"
 	card={sheet}
 	{placeholderMark}
 />
 
 {#snippet placeholderMark()}
-	<!-- Typeset until its drawing is added at this path (see Drawing). -->
 	<Drawing
-		src="/drawing/text/albums.webp"
+		src="/drawing/text/music.webp"
 		alt=""
 		aria-hidden="true"
-		text="Albums"
-		textClass="text-xl text-gray-600"
-		class="h-7 w-auto"
+		width="398"
+		height="149"
+		class="h-5 w-auto"
 	/>
 {/snippet}
 
 {#snippet sheet(item: PublicAlbum, isOpen: boolean)}
-	<AlbumCard {item} {isOpen} href="{listenerPaths.albums}/{item.id}" />
+	<AlbumCard {item} {isOpen} href="{listenerPaths.music}/{item.id}" />
 {/snippet}
