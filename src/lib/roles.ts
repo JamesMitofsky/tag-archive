@@ -41,10 +41,7 @@ export function isKeeperRole(role: string | null | undefined): boolean {
 /** Labels and one-line descriptions for the pages that show or set a role. */
 export const ROLE_META: Record<Role, { label: string; blurb: string }> = {
 	contributor: { label: 'Contributor', blurb: 'Submits entries as proposed additions.' },
-	listener: {
-		label: 'Listener',
-		blurb: 'Views only the artefacts chosen for it, from anywhere, with no keeper tools.'
-	},
+	listener: { label: 'Listener', blurb: 'Can view specific, assigned artefacts from anywhere.' },
 	admin: { label: 'Admin', blurb: 'Full access: edit, vet, and manage accounts.' }
 };
 
