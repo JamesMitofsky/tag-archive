@@ -13,6 +13,7 @@
 	import { createValidator } from '#lib/validation/client.svelte.ts';
 	import FieldError from '#lib/components/FieldError.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { UnsavedChanges } from '#lib/unsavedChanges.svelte.ts';
 	import FeatureImagePicker, {
 		type FeatureSelection
 	} from '#lib/components/FeatureImagePicker.svelte';
@@ -34,6 +35,7 @@
 	// Isomorphic validation: same vest suite here (live, per-field) and on the server.
 	const validator = createValidator(createEventSuite(), () => errors);
 	let formEl = $state<HTMLFormElement>();
+	const unsaved = new UnsavedChanges();
 	function revalidate() {
 		if (formEl) validator.run(parseEventForm(new FormData(formEl)));
 	}
@@ -104,7 +106,7 @@
 </svelte:head>
 
 <main class="relative min-h-dvh overflow-x-hidden px-4 py-8 sm:py-12">
-	<UnsavedChangesGuard form={formEl} />
+	<UnsavedChangesGuard {unsaved} />
 	<div class="relative z-10 mx-auto w-full max-w-2xl">
 		<!-- The edit form is a sheet of paper, like the event pages. -->
 		<BackButton class="mb-6" />
@@ -116,10 +118,11 @@
 				action="?/updateEvent"
 				class="space-y-5"
 				bind:this={formEl}
+				{@attach unsaved.form}
 				oninput={revalidate}
 				onchange={revalidate}
 				onfocusout={markTouched}
-				use:enhance={({ formData, cancel }) => {
+				use:enhance={unsaved.enhance(({ formData, cancel }) => {
 					validator.revealAll();
 					if (!validator.run(parseEventForm(formData))) {
 						cancel();
@@ -130,7 +133,7 @@
 						await update();
 						submitting = false;
 					};
-				}}
+				})}
 			>
 				<div>
 					<label for="title" class="block text-sm font-medium text-gray-700">
