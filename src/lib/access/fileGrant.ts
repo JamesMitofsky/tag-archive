@@ -1,15 +1,17 @@
 /**
- * File grants: signed URLs that let a listener (see #lib/roles) fetch the scans
- * of the artefacts chosen for them when those scans are files of the
- * deployment itself (`static/artefacts/`), not objects in the bucket.
+ * File grants: signed URLs that let a listener (see #lib/roles) fetch files of
+ * the deployment itself that an admin gave them: the scans of their artefacts
+ * where those are in `static/artefacts/` rather than the bucket, and the
+ * meditation walk's audio in `static/audio/meditation-walk/`.
  *
  * Why a signature and not the pass: a listener's pass opens only their own
  * page (see `passOpens` in ./gate), and the gate in front of static files is
- * Vercel's Routing Middleware, which cannot read the database to learn which
- * artefacts are theirs. So the page that can, src/routes/listening, signs each
- * of their files' paths, and the middleware checks the signature: a grant
- * names one path and opens nothing else. Scans in the bucket need none, since
- * the bucket's URLs are public (see the README's known limits).
+ * Vercel's Routing Middleware, which cannot read the database to learn what
+ * is theirs. So the pages that can, under src/routes/listening, sign each of
+ * their files' paths, and the middleware checks the signature: a grant names
+ * one path and opens nothing else. Files in the bucket (other scans, album
+ * tracks) need none, since the bucket's URLs are public (see the README's
+ * known limits).
  *
  * A grant runs out at `expiresAt`, rounded up to the hour by the page so that
  * every load within the hour signs the same URL and the browser's cache keeps
@@ -24,8 +26,15 @@
 /** The query parameter a granted file's URL carries. */
 export const GRANT_PARAM = 'grant';
 
-/** The only files a grant can open: the scans shipped with the deployment. */
-export const GRANTABLE_PREFIX = '/artefacts/';
+/**
+ * The only files a grant can open: the scans and the walk's audio shipped with
+ * the deployment. Nothing else under /audio: a grant is for what an admin can
+ * give, and the walk is the only audio of the deployment's they can.
+ */
+export const GRANTABLE_PREFIXES = ['/artefacts/', '/audio/meditation-walk/'];
+
+const isUnderGrantable = (pathname: string) =>
+	GRANTABLE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
 const VERSION = 'v1';
 const encoder = new TextEncoder();
@@ -84,11 +93,9 @@ export function grantPath(href: string): string {
 	return new URL(href, 'http://grant.invalid').pathname;
 }
 
-/** Whether a grant can name `href` at all (a file under GRANTABLE_PREFIX). */
+/** Whether a grant can name `href` at all (a file under GRANTABLE_PREFIXES). */
 export function isGrantable(href: string): boolean {
-	return (
-		href.startsWith('/') && !href.startsWith('//') && grantPath(href).startsWith(GRANTABLE_PREFIX)
-	);
+	return href.startsWith('/') && !href.startsWith('//') && isUnderGrantable(grantPath(href));
 }
 
 const payload = (pathname: string, expiresAt: number) => `${VERSION}.${expiresAt}.${pathname}`;
@@ -120,7 +127,7 @@ export async function verifyFileGrant(
 ): Promise<boolean> {
 	if (!secret) return false;
 	if (request.method !== 'GET' && request.method !== 'HEAD') return false;
-	if (!request.pathname.startsWith(GRANTABLE_PREFIX)) return false;
+	if (!isUnderGrantable(request.pathname)) return false;
 
 	const token = new URLSearchParams(request.search).get(GRANT_PARAM);
 	if (!token) return false;

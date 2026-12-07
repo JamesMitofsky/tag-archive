@@ -28,9 +28,9 @@
 	// mark, nav or toasts over them.
 	const installation = $derived(isUnder(page.url.pathname, INSTALLATION_PATH));
 
-	// A listener's page is all their pass opens (see #lib/access/gate), so from
-	// there the mark leads back to it rather than to an archive they can't open.
-	const onListenerPage = $derived(page.url.pathname === LISTENER_PATH);
+	// A listener's pages are all their pass opens (see #lib/access/gate), so from
+	// there the mark leads back to them rather than to an archive they can't open.
+	const onListenerPage = $derived(isUnder(page.url.pathname, LISTENER_PATH));
 
 	// Shared-element morph for keeper list ↔ item navigations. Setting morph.name
 	// makes the matching card (shell + title/meta/tags) reactively carry its
@@ -86,7 +86,8 @@
 {/if}
 
 <!-- No nav on the locked page: every link would lead straight back to it. Nor
-     on a listener's page, whose pass opens none of the pages it names. -->
+     on a listener's pages, whose pass opens none of the pages it names: they
+     draw their own (src/routes/listening/+layout.svelte). -->
 {#if !page.url.pathname.startsWith(KEEPER_PATH) && page.url.pathname !== LOCKED_PATH && !installation && !onListenerPage}
 	<PublicNav />
 {/if}

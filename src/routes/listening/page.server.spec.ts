@@ -10,9 +10,9 @@ vi.mock('$app/env', () => ({ dev: false, building: false }));
 
 const { migrateTestDatabase } = await import('#lib/server/db/testing.ts');
 const { db } = await import('#lib/server/db/index.ts');
-const { artefact, user } = await import('#lib/server/db/schema.ts');
+const { album, artefact, track, user } = await import('#lib/server/db/schema.ts');
 const { verifyFileGrant } = await import('#lib/access/fileGrant.ts');
-const { setListenerArtefacts } = await import('#lib/server/listeners.ts');
+const { setListenerAccess, setListenerArtefacts } = await import('#lib/server/listeners.ts');
 const { load } = await import('./+page.server');
 
 const BUCKET = 'https://pub.r2.test/scans/0b9c.webp';
@@ -21,8 +21,19 @@ beforeAll(async () => {
 	await migrateTestDatabase();
 	await db.insert(user).values([
 		{ id: 'admin', name: 'Ada', email: 'a@test', role: 'admin' },
-		{ id: 'lena', name: 'Lena', email: 'l@test', role: 'listener' }
+		{ id: 'lena', name: 'Lena', email: 'l@test', role: 'listener' },
+		{ id: 'lou', name: 'Lou', email: 'lou@test', role: 'listener' },
+		{ id: 'wren', name: 'Wren', email: 'w@test', role: 'listener' },
+		{ id: 'nia', name: 'Nia', email: 'n@test', role: 'listener' }
 	]);
+	await db.insert(album).values({ id: 1, title: 'Live set' });
+	await db.insert(track).values({
+		albumId: 1,
+		title: 'One',
+		url: 'https://pub.r2.test/tracks/1.mp3',
+		type: 'audio/mpeg',
+		bytes: 1000
+	});
 	await db.insert(artefact).values([
 		{
 			id: 1,
@@ -33,6 +44,8 @@ beforeAll(async () => {
 		{ id: 2, artefact: 'Not for Lena' }
 	]);
 	await setListenerArtefacts('admin', 'lena', [1]);
+	await setListenerAccess('admin', 'lou', { albumIds: [1], walk: true });
+	await setListenerAccess('admin', 'wren', { walk: true });
 });
 
 async function run(locals: object) {
@@ -42,7 +55,10 @@ async function run(locals: object) {
 			locals,
 			setHeaders: (h: object) => Object.assign(headers, h)
 		} as never);
-		return { data: data as { artefacts: Record<string, unknown>[] }, headers };
+		return {
+			data: data as { artefacts: Record<string, unknown>[]; access: Record<string, unknown> },
+			headers
+		};
 	} catch (thrown) {
 		return { thrown: thrown as { status: number; location: string }, headers };
 	}
@@ -76,6 +92,26 @@ describe('/listening', () => {
 		const url = new URL(local, 'https://archive.test');
 		const request = { pathname: url.pathname, search: url.search, method: 'GET' };
 		expect(await verifyFileGrant('listening-secret', request)).toBe(true);
+	});
+
+	it('hands the nav what the listener was given', async () => {
+		const { data } = await run(lena);
+		expect(data?.access).toEqual({ artefacts: 1, albums: 0, walk: false });
+	});
+
+	it('sends a listener with no artefacts on to what they do have', async () => {
+		const as = (id: string) => ({ listener: { id, email: `${id}@test`, role: 'listener' } });
+		expect((await run(as('lou'))).thrown).toMatchObject({
+			status: 303,
+			location: '/listening/albums'
+		});
+		expect((await run(as('wren'))).thrown).toMatchObject({
+			status: 303,
+			location: '/listening/meditation-walk'
+		});
+		const { data, headers } = await run(as('nia'));
+		expect(data?.artefacts).toEqual([]);
+		expect(headers['cache-control']).toBe('private, no-store');
 	});
 
 	it('sends a keeper, or anyone in from the garden, to the whole archive', async () => {

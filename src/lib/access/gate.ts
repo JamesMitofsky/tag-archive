@@ -89,22 +89,45 @@ export function isOpenPath(pathname: string): boolean {
 
 /**
  * What a listener's pass opens beyond the always-open paths (see ./pass and
- * #lib/roles): their own page, its client-side data load, and the image
- * optimizer the page draws its scans through. The optimizer only ever fetches
- * the bucket's URLs (`remotePatterns` in vite.config.ts, no local patterns),
- * which are public anyway, so opening it shows a listener nothing the page
- * didn't. Scans shipped with the deployment open by file grant (./fileGrant).
+ * #lib/roles): their own pages, with their client-side data loads, one for
+ * each kind of thing an admin can give them (#lib/listening):
+ *
+ *   /listening                      their artefacts
+ *   /listening/albums               their albums
+ *   /listening/albums/<id>          one album's player
+ *   /listening/meditation-walk      the walk
+ *
+ * Named one by one, not everything under /listening, so that a page added
+ * there later stays shut to a listener until it is added here too. Which
+ * artefacts, albums and walk a listener sees on these pages is settled by each
+ * page's load, by their session, which only SvelteKit can read
+ * (#lib/server/listenerPage): this gate can't, so it opens the pages and
+ * leaves the choosing to them.
  */
-const LISTENER_OPEN = new Set([LISTENER_PATH, '/_vercel/image']);
+const LISTENER_PAGES = new RegExp(
+	`^${LISTENER_PATH}(?:/albums(?:/[1-9][0-9]*)?|/meditation-walk)?$`
+);
+
+/**
+ * Also open to a listener: the image optimizer their pages draw scans
+ * through. It only ever fetches the bucket's URLs (`remotePatterns` in
+ * vite.config.ts, no local patterns), which are public anyway, so opening it
+ * shows a listener nothing a page didn't. Files shipped with the deployment
+ * (scans, the walk's audio) open by file grant (./fileGrant).
+ */
+const LISTENER_OPEN_EXACT = new Set(['/_vercel/image']);
 
 /**
  * Whether `pass` opens this path on its own. Every kind but a listener's opens
- * everything; a listener's only LISTENER_OPEN. Anything a pass doesn't open is
- * decided as if there were no pass at all (`accessDecision`), so a listener
- * still reaches the always-open paths, the door and the unlock page.
+ * everything; a listener's only their own pages (see LISTENER_PAGES).
+ * Anything a pass doesn't open is decided as if there were no pass at all
+ * (`accessDecision`), so a listener still reaches the always-open paths, the
+ * door and the unlock page.
  */
 export function passOpens(pass: Pick<Pass, 'kind'>, pathname: string): boolean {
-	return opensSite(pass) || LISTENER_OPEN.has(routePath(pathname));
+	if (opensSite(pass)) return true;
+	const route = routePath(pathname);
+	return LISTENER_PAGES.test(route) || LISTENER_OPEN_EXACT.has(route);
 }
 
 /**

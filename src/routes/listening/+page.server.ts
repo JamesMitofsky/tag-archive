@@ -1,23 +1,23 @@
 import { redirect } from '@sveltejs/kit';
-import { LOCKED_PATH } from '#lib/access/paths.ts';
 import type { ArtefactCardItem } from '#lib/components/ArtefactCard.svelte';
 import { grantFiles } from '#lib/server/access.ts';
-import { loadListenerArtefacts } from '#lib/server/listeners.ts';
+import { listenerPaths } from '#lib/listening.ts';
+import { listenerPage } from '#lib/server/listenerPage.ts';
+import { listenerAccess, loadListenerArtefacts } from '#lib/server/listeners.ts';
 import type { PageServerLoad } from './$types';
 
-// A listener's page (see #lib/roles): the artefacts an admin chose for their
-// account, and all their pass opens (see `passOpens` in #lib/access/gate). The
-// gate lets anyone with a pass this far; who sees what is settled here, by the
-// session, which only SvelteKit can read.
-export const load: PageServerLoad = async ({ locals, setHeaders }) => {
-	// Rendered for one account: no cache anywhere may keep a copy.
-	setHeaders({ 'cache-control': 'private, no-store' });
+// A listener's own page (see #lib/roles): the artefacts an admin chose for
+// their account. Where they were given none, it sends them on to whatever
+// else they were given, so it is always their way into the archive.
+export const load: PageServerLoad = async (event) => {
+	const userId = listenerPage(event, '/');
 
-	// A keeper sees the whole archive, and so does anyone in from the garden.
-	if (locals.user) throw redirect(303, '/');
-	if (!locals.listener) throw redirect(303, locals.pass ? '/' : LOCKED_PATH);
+	const [rows, access] = await Promise.all([loadListenerArtefacts(userId), listenerAccess(userId)]);
+	if (rows.length === 0) {
+		if (access.albums > 0) throw redirect(303, listenerPaths.albums);
+		if (access.walk) throw redirect(303, listenerPaths.walk);
+	}
 
-	const rows = await loadListenerArtefacts(locals.listener.id);
 	const artefacts: ArtefactCardItem[] = await Promise.all(
 		rows.map(async (row) => ({
 			// What a card draws and nothing more: no storage location, no audit
@@ -32,5 +32,5 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 			fileUrls: await grantFiles(row.fileUrls)
 		}))
 	);
-	return { artefacts };
+	return { artefacts, access };
 };

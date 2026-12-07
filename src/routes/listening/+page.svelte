@@ -30,7 +30,7 @@
 				Nothing here yet
 			</h1>
 			<p class="mt-4 text-gray-700">
-				When artefacts are chosen for your account, you’ll find them here.
+				When something is chosen for your account, you’ll find it here.
 			</p>
 		</div>
 	</main>

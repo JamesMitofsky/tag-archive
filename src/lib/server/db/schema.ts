@@ -555,6 +555,42 @@ export const listenerArtefact = sqliteTable(
 	]
 );
 
+/**
+ * The albums a listener's account may hear, one row per account and album,
+ * chosen beside its artefacts at Settings → Accounts (see `listenerArtefact`,
+ * whose rules these follow: a row for an album still awaiting review stays
+ * hidden until vetted, and rows go with the account or the album).
+ */
+export const listenerAlbum = sqliteTable(
+	'listener_album',
+	{
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		albumId: integer('album_id')
+			.notNull()
+			.references(() => album.id, { onDelete: 'cascade' }),
+		...auditColumns()
+	},
+	(t) => [
+		primaryKey({ columns: [t.userId, t.albumId] }),
+		index('listener_album_album_id_idx').on(t.albumId)
+	]
+);
+
+/**
+ * The listener accounts given the garden meditation walk, one row each. The
+ * walk is files of the deployment, not a row of the archive, so there is
+ * nothing to point at: the row is the grant. Kept off better-auth's `user`
+ * table, which this app does not own the shape of, and gone with the account.
+ */
+export const listenerWalk = sqliteTable('listener_walk', {
+	userId: text('user_id')
+		.primaryKey()
+		.references(() => user.id, { onDelete: 'cascade' }),
+	...auditColumns()
+});
+
 // Relations power `db.query` relational loads.
 export const seriesRelations = relations(series, ({ many }) => ({
 	events: many(event)

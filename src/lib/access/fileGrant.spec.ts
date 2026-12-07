@@ -36,6 +36,23 @@ describe('file grants', () => {
 		}
 	});
 
+	it('open a chapter of the walk, signed as the URL parser spells its name', async () => {
+		const href = await grantFile(
+			SECRET,
+			`/audio/meditation-walk/${encodeURIComponent('01 - INTRODUCTION.mp3')}`,
+			LATER
+		);
+		expect(href).toMatch(/^\/audio\/meditation-walk\/01%20-%20INTRODUCTION\.mp3\?grant=/);
+		expect(await verifyFileGrant(SECRET, requestFor(href), 0)).toBe(true);
+		const search = new URL(href, 'https://x').search;
+		const next = {
+			pathname: '/audio/meditation-walk/02%20-%20INVOCATION.mp3',
+			search,
+			method: 'GET'
+		};
+		expect(await verifyFileGrant(SECRET, next, 0)).toBe(false);
+	});
+
 	it('open reads only', async () => {
 		const href = await grantFile(SECRET, '/artefacts/a.webp', LATER);
 		expect(await verifyFileGrant(SECRET, requestFor(href, 'POST'), 0)).toBe(false);
@@ -47,7 +64,9 @@ describe('file grants', () => {
 			'/',
 			'/listening',
 			'/api/dataset',
-			'/audio/meditation-walk/01.mp3',
+			'/audio/other/01.mp3',
+			'/audio/meditation-walk-extra/01.mp3',
+			'/audio/meditation-walk/../../api/dataset',
 			'/artefacts/../api/dataset',
 			'//elsewhere.test/artefacts/a.webp',
 			'https://pub.r2.test/artefacts/a.webp'
@@ -56,6 +75,7 @@ describe('file grants', () => {
 			expect(await grantFile(SECRET, href, LATER), href).toBe(href);
 		}
 		expect(isGrantable('/artefacts/a.webp')).toBe(true);
+		expect(isGrantable('/audio/meditation-walk/01%20-%20INTRODUCTION.mp3')).toBe(true);
 	});
 
 	it('never open anything outside /artefacts/, even with a genuine signature', async () => {

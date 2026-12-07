@@ -16,6 +16,7 @@ import {
 	refusedPagePath
 } from './gate';
 import { KEY_PARAM, returnPath, UNLOCK_PATH, unlockUrl, withoutKey } from './key.server';
+import { listenerPaths } from '#lib/listening.ts';
 import { mintPass, PASS_COOKIE, type PassKind } from './pass';
 import { LISTENER_PATH } from './paths';
 
@@ -376,8 +377,18 @@ describe('passOpens (a listener’s pass)', () => {
 		}
 	});
 
-	it('opens a listener’s own page, its data load and the image optimizer alone', () => {
-		for (const path of [LISTENER_PATH, `${LISTENER_PATH}/`, `${LISTENER_PATH}/__data.json`]) {
+	it('opens a listener’s own pages, their data loads and the image optimizer alone', () => {
+		for (const path of [
+			LISTENER_PATH,
+			`${LISTENER_PATH}/`,
+			`${LISTENER_PATH}/__data.json`,
+			listenerPaths.albums,
+			`${listenerPaths.albums}/__data.json`,
+			`${listenerPaths.albums}/3`,
+			`${listenerPaths.albums}/12/__data.json`,
+			listenerPaths.walk,
+			`${listenerPaths.walk}/__data.json`
+		]) {
 			expect(passOpens(listener, path), path).toBe(true);
 		}
 		expect(passOpens(listener, '/_vercel/image')).toBe(true);
@@ -397,10 +408,42 @@ describe('passOpens (a listener’s pass)', () => {
 			'/artefacts/a.webp',
 			'/audio/meditation-walk/01%20-%20INTRODUCTION.mp3',
 			`${LISTENER_PATH}x`,
-			`${LISTENER_PATH}/other`
+			`${LISTENER_PATH}/other`,
+			`${listenerPaths.albums}/0`,
+			`${listenerPaths.albums}/x`,
+			`${listenerPaths.albums}/3/edit`,
+			`${listenerPaths.walk}/1`,
+			'/albums',
+			'/albums/3'
 		]) {
 			expect(passOpens(listener, path), path).toBe(false);
 		}
+	});
+
+	it('opens every listener page there is, and no other', async () => {
+		// Each page under src/routes/listening, as a path (`[id]` read as 7).
+		const { readdir } = await import('node:fs/promises');
+		const root = 'src/routes/listening';
+		const files = await readdir(root, { recursive: true });
+		const pages = files
+			.filter((file) => /(^|\/)\+page\.svelte$/.test(file))
+			.map((file) =>
+				`${LISTENER_PATH}/${file.replace(/\+page\.svelte$/, '')}`
+					.replace(/\[id\]/g, '7')
+					.replace(/\/+$/, '')
+			)
+			.sort();
+		expect(pages).toEqual(
+			[
+				listenerPaths.artefacts,
+				listenerPaths.albums,
+				`${listenerPaths.albums}/7`,
+				listenerPaths.walk
+			].sort()
+		);
+		for (const path of pages) expect(passOpens(listener, path), path).toBe(true);
+		// Nor any endpoint: a listener's pass would open it, past any page's check.
+		expect(files.filter((file) => /\+server\.[jt]s$/.test(file))).toEqual([]);
 	});
 
 	it('sends a listener refused a page to their own page, anyone else to the locked one', () => {
@@ -632,12 +675,19 @@ describe('gateRequest (edge)', () => {
 	describe('with a listener’s pass', () => {
 		const listener = async () => (await mintPass(SECRET, 'l')).token;
 
-		it('lets their own page and the image optimizer through', async () => {
+		it('lets their own pages and the image optimizer through', async () => {
 			const token = await listener();
-			expect(await gateRequest(request(LISTENER_PATH), () => token, SECRET)).toBeUndefined();
-			expect(
-				await gateRequest(request(`${LISTENER_PATH}/__data.json`, '*/*'), () => token, SECRET)
-			).toBeUndefined();
+			for (const path of [
+				LISTENER_PATH,
+				`${LISTENER_PATH}/albums`,
+				`${LISTENER_PATH}/albums/3`,
+				`${LISTENER_PATH}/meditation-walk`,
+				`${LISTENER_PATH}/`
+			]) {
+				expect(await gateRequest(request(path), () => token, SECRET), path).toBeUndefined();
+				const data = `${path.replace(/\/$/, '')}/__data.json`;
+				expect(await gateRequest(request(data, '*/*'), () => token, SECRET), data).toBeUndefined();
+			}
 			expect(
 				await gateRequest(
 					request('/_vercel/image?url=x&w=480&q=75', 'image/*'),
@@ -645,6 +695,18 @@ describe('gateRequest (edge)', () => {
 					SECRET
 				)
 			).toBeUndefined();
+		});
+
+		it('opens nothing that only begins like their pages', async () => {
+			const token = await listener();
+			for (const path of [
+				`${LISTENER_PATH}x`,
+				`${LISTENER_PATH}-albums`,
+				`${LISTENER_PATH}/other`
+			]) {
+				const res = await gateRequest(request(path), () => token, SECRET);
+				expect(res?.headers.get('location'), path).toBe(LISTENER_PATH);
+			}
 		});
 
 		it('sends any other page view to their own page, not the locked one', async () => {
@@ -697,6 +759,20 @@ describe('gateRequest (edge)', () => {
 	});
 
 	describe('file grants', () => {
+		it('let a granted chapter of the walk through, and no other chapter', async () => {
+			const chapter = `/audio/meditation-walk/${encodeURIComponent('01 - INTRODUCTION.mp3')}`;
+			const href = await grantFile(SECRET, chapter, Date.now() + 60_000);
+			const token = (await mintPass(SECRET, 'l')).token;
+			expect(await gateRequest(request(href, 'audio/*'), () => token, SECRET)).toBeUndefined();
+			const search = new URL(href, 'https://archive.test').search;
+			const next = await gateRequest(
+				request(`/audio/meditation-walk/02%20-%20INVOCATION.mp3${search}`, 'audio/*'),
+				() => token,
+				SECRET
+			);
+			expect(next?.status).toBe(401);
+		});
+
 		it('let a granted scan through without a pass, and only that scan', async () => {
 			const href = await grantFile(SECRET, '/artefacts/A program.webp', Date.now() + 60_000);
 			expect(await gateRequest(request(href, 'image/*'), () => undefined, SECRET)).toBeUndefined();

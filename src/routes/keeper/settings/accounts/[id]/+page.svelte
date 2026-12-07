@@ -7,6 +7,8 @@
 	import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon';
 	import CircleNotchIcon from 'phosphor-svelte/lib/CircleNotchIcon';
 	import { formatDate } from '#lib/formatDate.ts';
+	import { describeAccess } from '#lib/listening.ts';
+	import { WALK_TITLE } from '#lib/meditationWalk.ts';
 	import { roleLabel } from '#lib/roles.ts';
 	import type { ActionData, PageData } from './$types';
 
@@ -15,6 +17,13 @@
 	// What is ticked: seeded from what is stored, and seeded afresh from it each
 	// time the page's data reloads (after a save, the stored choice).
 	const chosen = $derived(new SvelteSet(data.choices.filter((c) => c.chosen).map((c) => c.id)));
+	const chosenAlbums = $derived(
+		new SvelteSet(data.albums.filter((a) => a.chosen).map((a) => a.id))
+	);
+	let walk = $derived(data.walk);
+	const summary = $derived(
+		describeAccess({ artefacts: chosen.size, albums: chosenAlbums.size, walk })
+	);
 	let query = $state('');
 	let saving = $state(false);
 
@@ -28,9 +37,9 @@
 	}
 	const shownCount = $derived(data.choices.filter(shows).length);
 
-	function toggle(id: number, on: boolean) {
-		if (on) chosen.add(id);
-		else chosen.delete(id);
+	function toggle(set: SvelteSet<number>, id: number, on: boolean) {
+		if (on) set.add(id);
+		else set.delete(id);
 	}
 
 	const submit: SubmitFunction = () => {
@@ -40,6 +49,8 @@
 			saving = false;
 		};
 	};
+
+	const sectionHeading = 'text-sm font-semibold tracking-wide text-gray-500 uppercase';
 
 	const quietButton =
 		'inline-flex items-center gap-1.5 rounded-sm border border-gray-300 px-3 py-1.5 text-sm text-gray-800 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50';
@@ -62,66 +73,120 @@
 
 			{#if !data.isListener}
 				<p class="mt-4 text-sm text-gray-700">
-					This account is {roleLabel(data.account.role)}, so it isn’t held to chosen artefacts. Make
-					it a listener at Accounts to choose what it can view.
+					This account is {roleLabel(data.account.role)}, so it isn’t held to what is chosen here.
+					Make it a listener at Accounts to choose what it can view.
 				</p>
 			{:else}
 				<p class="mt-4 text-sm text-gray-600">
-					A listener views only the artefacts ticked here, from anywhere, and nothing else of the
-					Archive. Tapping the Cube still opens everything to them. Changes reach them the next time
-					their page loads.
+					A listener views only what is ticked here, from anywhere, and nothing else of the Archive.
+					Tapping the Cube still opens everything to them. Changes reach them the next time their
+					page loads.
 				</p>
 
-				<form method="POST" action="?/save" use:enhance={submit} class="mt-6">
-					<label class="sr-only" for="artefact-filter">Filter artefacts</label>
-					<input
-						id="artefact-filter"
-						type="search"
-						bind:value={query}
-						placeholder="Filter by number, title, event or date"
-						class="w-full rounded-sm border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-gray-500 focus:ring-1 focus:ring-gray-500 focus:outline-none"
-					/>
+				<form method="POST" action="?/save" use:enhance={submit} class="mt-6 space-y-8">
+					<section>
+						<h2 class={sectionHeading}>Meditation walk</h2>
+						<label class="mt-2 flex cursor-pointer items-start gap-3 border-y border-gray-200 py-3">
+							<input
+								type="checkbox"
+								name="walk"
+								checked={walk}
+								onchange={(e) => (walk = e.currentTarget.checked)}
+								class="mt-1 size-4 shrink-0 accent-gray-800"
+							/>
+							<span class="min-w-0 flex-1">
+								<span class="block font-medium text-gray-900">{WALK_TITLE}</span>
+								<span class="block text-sm text-gray-600">
+									The garden’s guided walk, every chapter
+								</span>
+							</span>
+						</label>
+					</section>
 
-					<ul class="mt-4 divide-y divide-gray-200 border-y border-gray-200">
-						{#each data.choices as choice (choice.id)}
-							<li hidden={!shows(choice)}>
-								<label class="flex cursor-pointer items-start gap-3 py-3">
-									<input
-										type="checkbox"
-										name="artefact"
-										value={choice.id}
-										checked={chosen.has(choice.id)}
-										onchange={(e) => toggle(choice.id, e.currentTarget.checked)}
-										class="mt-1 size-4 shrink-0 accent-gray-800"
-									/>
-									<span class="min-w-0 flex-1">
-										<span class="block font-medium text-gray-900">
-											<span class="text-gray-500 tabular-nums">#{choice.id}</span>
-											{choice.artefact}
+					<section>
+						<h2 class={sectionHeading}>Albums</h2>
+						<ul class="mt-2 divide-y divide-gray-200 border-y border-gray-200">
+							{#each data.albums as choice (choice.id)}
+								<li>
+									<label class="flex cursor-pointer items-start gap-3 py-3">
+										<input
+											type="checkbox"
+											name="album"
+											value={choice.id}
+											checked={chosenAlbums.has(choice.id)}
+											onchange={(e) => toggle(chosenAlbums, choice.id, e.currentTarget.checked)}
+											class="mt-1 size-4 shrink-0 accent-gray-800"
+										/>
+										<span class="min-w-0 flex-1">
+											<span class="block font-medium text-gray-900">{choice.title}</span>
+											{#if choice.artist || choice.date}
+												<span class="block text-sm text-gray-600">
+													{[choice.artist, choice.date && formatDate(choice.date)]
+														.filter(Boolean)
+														.join(' · ')}
+												</span>
+											{/if}
 										</span>
-										{#if choice.event || choice.date}
-											<span class="block text-sm text-gray-600">
-												{[choice.event, choice.date && formatDate(choice.date)]
-													.filter(Boolean)
-													.join(' · ')}
+									</label>
+								</li>
+							{:else}
+								<li class="py-4 text-sm text-gray-600">The Archive has no albums yet.</li>
+							{/each}
+						</ul>
+					</section>
+
+					<section>
+						<h2 class={sectionHeading}>Artefacts</h2>
+						<label class="sr-only" for="artefact-filter">Filter artefacts</label>
+						<input
+							id="artefact-filter"
+							type="search"
+							bind:value={query}
+							placeholder="Filter by number, title, event or date"
+							class="mt-2 w-full rounded-sm border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-gray-500 focus:ring-1 focus:ring-gray-500 focus:outline-none"
+						/>
+
+						<ul class="mt-4 divide-y divide-gray-200 border-y border-gray-200">
+							{#each data.choices as choice (choice.id)}
+								<li hidden={!shows(choice)}>
+									<label class="flex cursor-pointer items-start gap-3 py-3">
+										<input
+											type="checkbox"
+											name="artefact"
+											value={choice.id}
+											checked={chosen.has(choice.id)}
+											onchange={(e) => toggle(chosen, choice.id, e.currentTarget.checked)}
+											class="mt-1 size-4 shrink-0 accent-gray-800"
+										/>
+										<span class="min-w-0 flex-1">
+											<span class="block font-medium text-gray-900">
+												<span class="text-gray-500 tabular-nums">#{choice.id}</span>
+												{choice.artefact}
 											</span>
-										{/if}
-									</span>
-								</label>
-							</li>
-						{:else}
-							<li class="py-4 text-sm text-gray-600">The Archive has no artefacts yet.</li>
-						{/each}
-					</ul>
-					{#if data.choices.length > 0 && shownCount === 0}
-						<p class="py-4 text-sm text-gray-600">No artefact matches “{query}”.</p>
-					{/if}
+											{#if choice.event || choice.date}
+												<span class="block text-sm text-gray-600">
+													{[choice.event, choice.date && formatDate(choice.date)]
+														.filter(Boolean)
+														.join(' · ')}
+												</span>
+											{/if}
+										</span>
+									</label>
+								</li>
+							{:else}
+								<li class="py-4 text-sm text-gray-600">The Archive has no artefacts yet.</li>
+							{/each}
+						</ul>
+						{#if data.choices.length > 0 && shownCount === 0}
+							<p class="py-4 text-sm text-gray-600">No artefact matches “{query}”.</p>
+						{/if}
+					</section>
 
 					<div
 						class="sticky bottom-0 mt-4 flex flex-wrap items-center justify-between gap-3 bg-white/95 py-3"
 					>
 						<p class="text-sm text-gray-700" aria-live="polite">
-							{chosen.size === 1 ? '1 artefact chosen' : `${chosen.size} artefacts chosen`}
+							{summary ? `${summary} chosen` : 'Nothing chosen'}
 						</p>
 						<button type="submit" disabled={saving} aria-busy={saving} class={quietButton}>
 							{#if saving}

@@ -512,10 +512,10 @@
 							>
 								<HeadphonesIcon size={24} class="shrink-0 text-gray-700" />
 								<span class="min-w-0 flex-1">
-									<span class="block font-medium text-gray-900">Your artefacts</span>
+									<span class="block font-medium text-gray-900">Your archive</span>
 									<span class="block text-sm text-gray-600">
-										You’re signed in as a listener, so the artefacts chosen for you open wherever
-										you are.
+										You’re signed in as a listener, so what was chosen for you opens wherever you
+										are.
 									</span>
 								</span>
 								<CaretRightIcon size={18} class="shrink-0 text-gray-400" />
