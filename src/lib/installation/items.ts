@@ -1,8 +1,10 @@
 /**
- * Everything the Archive Stream shows, as field items: each page of each
- * artefact, each photograph of each image set, and every event. An event with
- * a feature image shows it; one without is drawn as a card bearing its title,
- * which opens to its date, hosts and description once it is in focus.
+ * Everything the Archive Stream shows, as field items: each artefact, each
+ * image set, and every event. An image set floats as one pile of its
+ * photographs, as on /images, and an artefact as one pile of its scanned
+ * pages; either fans out in the lens (see ./fan). An event with a feature
+ * image shows it; one without is drawn as a card bearing its title, which
+ * opens to its date, hosts and description once it is in focus.
  *
  * Each event is its own cluster, and its artefacts and photographs join it.
  * The public dataset links those by the event's title alone, and a recurring
@@ -23,7 +25,7 @@
 import type { EventItem } from '#lib/events.ts';
 import { fileExt } from '#lib/fileType.ts';
 import type { PublicImageSet } from '#lib/images/types.ts';
-import { A4_ASPECT, CARD_ASPECT, type FieldItem, type FieldKind } from './field.ts';
+import { A4_ASPECT, CARD_ASPECT, earliestDate, type FieldItem, type FieldKind } from './field.ts';
 
 /** What the field needs of an artefact (a slice of `ArtefactWithEvent`). */
 export type FieldArtefact = {
@@ -80,6 +82,12 @@ export function buildFieldItems(data: {
 	imageSets: readonly PublicImageSet[];
 	/** The kinds to show; all of them when left out. */
 	kinds?: ReadonlySet<FieldKind>;
+	/**
+	 * An artefact page's shape (width over height) where it is known, by its
+	 * URL: the projector learns each one as its scan loads (see `pageAspect`
+	 * on the page). Any page not known is taken for an A4 sheet.
+	 */
+	pageAspect?: (url: string) => number | undefined;
 }): FieldItem[] {
 	const wants = (kind: FieldKind) => !data.kinds || data.kinds.has(kind);
 	const items: FieldItem[] = [];
@@ -87,40 +95,55 @@ export function buildFieldItems(data: {
 	const clusterOf = eventClusters(data.events);
 
 	for (const artefact of wants('artefact') ? data.artefacts : []) {
-		const cluster = clusterOf(artefact.event, artefact.date) ?? `artefact:${artefact.id}`;
-		artefact.fileUrls.forEach((url, page) => {
-			if (!RASTER.has(fileExt(url))) return;
-			shown.add(url);
-			items.push({
-				id: `a${artefact.id}-${page}`,
-				kind: 'artefact',
-				src: url,
-				aspect: A4_ASPECT,
-				placeholder: null,
-				title: artefact.artefact,
-				date: artefact.date,
-				details: null,
-				cluster
+		// Its pages in order. No page's size is stored: until its shape is
+		// known, each is taken for an A4 sheet, and its scan fitted within it.
+		const prints = artefact.fileUrls
+			.filter((url) => RASTER.has(fileExt(url)))
+			.map((url) => {
+				shown.add(url);
+				return { src: url, aspect: data.pageAspect?.(url) ?? A4_ASPECT, placeholder: null };
 			});
+		if (!prints.length) continue;
+		items.push({
+			id: `a${artefact.id}`,
+			kind: 'artefact',
+			src: prints[0].src,
+			prints,
+			aspect: prints[0].aspect,
+			placeholder: null,
+			title: artefact.artefact,
+			date: artefact.date,
+			details: null,
+			cluster: clusterOf(artefact.event, artefact.date) ?? `artefact:${artefact.id}`
 		});
 	}
 
 	for (const set of wants('photo') ? data.imageSets : []) {
+		if (!set.images.length) continue;
 		const cluster = clusterOf(set.event, set.date) ?? `set:${set.id}`;
-		for (const image of set.images) {
+		const prints = set.images.map((image) => {
 			shown.add(image.url);
-			items.push({
-				id: `p${image.id}`,
-				kind: 'photo',
+			return {
 				src: image.url,
 				aspect: image.width > 0 && image.height > 0 ? image.width / image.height : 1,
-				placeholder: image.placeholder,
-				title: set.event ?? set.description ?? '',
-				date: image.capturedDate ?? set.date,
-				details: null,
-				cluster
-			});
-		}
+				placeholder: image.placeholder
+			};
+		});
+		items.push({
+			id: `s${set.id}`,
+			kind: 'photo',
+			src: prints[0].src,
+			prints,
+			aspect: prints[0].aspect,
+			// Each print carries its own.
+			placeholder: null,
+			title: set.event ?? set.description ?? '',
+			// Dated as its photographs were, each by the day it was taken where
+			// known: a day the camera recorded is finer than a set filed under a year.
+			date: earliestDate(set.images.map((image) => image.capturedDate ?? set.date)),
+			details: null,
+			cluster
+		});
 	}
 
 	for (const event of wants('event') ? data.events : []) {
@@ -132,6 +155,7 @@ export function buildFieldItems(data: {
 			id: `e${event.id}`,
 			kind: 'event',
 			src,
+			prints: null,
 			aspect: !src
 				? CARD_ASPECT
 				: feature?.width && feature.height

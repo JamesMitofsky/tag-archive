@@ -30,11 +30,29 @@ export type EventDetails = {
 	hosts: string[];
 };
 
+/** One photograph of an image set, or one page of an artefact, as a print in its pile (see ./fan). */
+export type FieldPrint = {
+	src: string;
+	/** Width over height. */
+	aspect: number;
+	/** A ThumbHash (see #lib/images/placeholder) shown until the image loads. */
+	placeholder: string | null;
+};
+
 export type FieldItem = {
 	id: string;
 	kind: FieldKind;
-	/** The image to show, or null for an event drawn as a card with its title. */
+	/**
+	 * The image to show, or null for an event drawn as a card with its title.
+	 * A pile's is its first print, the one on top.
+	 */
 	src: string | null;
+	/**
+	 * An image set's photographs or an artefact's raster pages, in their own
+	 * order, drawn as a pile of prints that fans out in the lens (see ./fan);
+	 * null for an event.
+	 */
+	prints: FieldPrint[] | null;
 	/** Width over height. */
 	aspect: number;
 	/** A ThumbHash (see #lib/images/placeholder) shown until the image loads. */
@@ -96,6 +114,20 @@ export const A4_ASPECT = 1 / Math.SQRT2;
 /** An event with no picture: a small landscape card. */
 export const CARD_ASPECT = 1.3;
 
+/** An item's size at rest: `long` along its longer side, and its `aspect` (width over height). */
+export function restSize(long: number, aspect: number): { w: number; h: number } {
+	return aspect >= 1 ? { w: long, h: long / aspect } : { w: long * aspect, h: long };
+}
+
+/**
+ * A placed item's size at rest once its shape is found to be `aspect` (an
+ * artefact page's, say, learned when its scan loads): as long along its
+ * longer side as before, so it keeps its share of the water.
+ */
+export function reshaped(placed: Pick<Placed, 'w' | 'h'>, aspect: number) {
+	return restSize(Math.max(placed.w, placed.h), aspect);
+}
+
 /** The signed distance from 0 to `d` around a loop of `size`: in [-size/2, size/2]. */
 export function wrapDelta(d: number, size: number): number {
 	return d - size * Math.round(d / size);
@@ -143,9 +175,14 @@ export type LayoutOptions = {
  * #lib/partialDate), so plain string comparison finds the earliest.
  */
 function clusterDate(items: readonly FieldItem[]): string | null {
+	return earliestDate(items.map((item) => item.date));
+}
+
+/** The earliest of `dates` known at least to the month, else the earliest year-only one (see `clusterDate`). */
+export function earliestDate(dates: Iterable<string | null>): string | null {
 	let fine: string | null = null;
 	let coarse: string | null = null;
-	for (const { date } of items) {
+	for (const date of dates) {
 		if (!date) continue;
 		if (date.length >= 7) {
 			if (!fine || date < fine) fine = date;
@@ -601,8 +638,7 @@ export function layoutField(items: readonly FieldItem[], options: LayoutOptions)
 				item,
 				x: (cx + flip * cells[index].i + (random() - 0.5) * 0.44) * cell,
 				y: (cy + cells[index].j + (random() - 0.5) * 0.44) * cell,
-				w: item.aspect >= 1 ? long : long * item.aspect,
-				h: item.aspect >= 1 ? long / item.aspect : long,
+				...restSize(long, item.aspect),
 				phase: random()
 			});
 		}
@@ -773,13 +809,20 @@ export function focusScale(focus: number, calm: number, bloom: number): number {
 /**
  * How far a neighbor at `offset` from the lens's center is pushed outward so
  * it doesn't sit under a bloomed item: water parting around it. `reach` is the
- * bloomed item's half-size plus a margin; `amount` is how bloomed it is.
+ * bloomed item's half-size plus a margin, the same every way (a circle) or
+ * across and down apart (an ellipse, for something much wider than tall, as a
+ * fanned image set is); `amount` is how bloomed it is. A neighbor inside the
+ * reach is pushed straight out from the center, toward its edge.
  */
-export function parting(offset: Vec, reach: number, amount: number): Vec {
-	const distance = Math.hypot(offset.x, offset.y);
-	if (distance === 0 || distance >= reach || amount <= 0) return { x: 0, y: 0 };
-	const push = (reach - distance) * amount * 0.75;
-	return { x: (offset.x / distance) * push, y: (offset.y / distance) * push };
+export function parting(offset: Vec, reach: number | Vec, amount: number): Vec {
+	const rx = typeof reach === 'number' ? reach : reach.x;
+	const ry = typeof reach === 'number' ? reach : reach.y;
+	if (amount <= 0 || rx <= 0 || ry <= 0) return { x: 0, y: 0 };
+	// How far out it is, as a share of the reach along its own direction.
+	const out = Math.hypot(offset.x / rx, offset.y / ry);
+	if (out === 0 || out >= 1) return { x: 0, y: 0 };
+	const push = (1 / out - 1) * amount * 0.75;
+	return { x: offset.x * push, y: offset.y * push };
 }
 
 /*
