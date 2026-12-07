@@ -12,10 +12,10 @@
 	held in view while any of its year or season is, and lit while the lens is
 	over it.
 
-	An image set floats as a pile of its prints, as on /images. Drawn into the
-	lens, the pile fans out and lays every photograph of the set beside the top
-	one, in the set's order; out of the lens, they slide back under it (the
-	layout is in #lib/installation/fan).
+	An image set floats as a pile of its prints, as on /images, and an artefact
+	as a pile of its pages. Drawn into the lens, a pile fans out and lays every
+	print beside the top one, in their own order; out of the lens, they slide
+	back under it (the layout is in #lib/installation/fan).
 
 	A pinch on the iPad zooms the field about the lens. Zoomed out, things step
 	aside so the view stays legible: first the lens, then the event cards, and
@@ -66,6 +66,7 @@
 		thinningStarts,
 		widestZoom,
 		placeMark,
+		reshaped,
 		type Band,
 		type FieldItem,
 		type Placed,
@@ -104,20 +105,20 @@
 	/** A bloom's share of the screen's width, for each share of its height. */
 	const BLOOM_WIDTH = 0.5 / 0.62;
 	/**
-	 * The same for a fanned image set, which lies wide: its prints side by
+	 * The same for a fanned pile, which lies wide: its prints side by
 	 * side, and the lens's neighbors parting to either side of them.
 	 */
 	const FAN_BLOOM_WIDTH = 1.4;
-	/** The widest share of the screen a fanned image set takes. */
+	/** The widest share of the screen a fanned pile takes. */
 	const FAN_MAX_WIDTH = 0.9;
 	/**
-	 * How bloomed (0..1) an image set must be before it fans out, and how far
-	 * back it must fall before it folds again, so a set resting on the edge
+	 * How bloomed (0..1) a pile must be before it fans out, and how far
+	 * back it must fall before it folds again, so a pile resting on the edge
 	 * doesn't flutter.
 	 */
 	const FAN_OPEN = 0.55;
 	const FAN_CLOSE = 0.35;
-	/** How quickly an image set fans out or folds, per second. */
+	/** How quickly a pile fans out or folds, per second. */
 	const FAN_RATE = 3.5;
 	/**
 	 * How quickly an event card grows to hold its details, per second: about
@@ -155,7 +156,7 @@
 	let visible = $state.raw<Placed[]>([]);
 	let bloomId = $state<string | null>(null);
 	/**
-	 * The image sets whose whole fan is drawn: the one nearest the lens's
+	 * The piles whose whole fan is drawn: the one nearest the lens's
 	 * center, ahead of fanning so its prints have loaded by then, and any on
 	 * their way out or back. Every other pile draws only the prints it shows.
 	 */
@@ -221,19 +222,31 @@
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read by the frame loop, never rendered
 	const openness = new Map<string, number>();
 	/**
-	 * How far each image set is through fanning out, 0..1: rising while it is
+	 * How far each pile is through fanning out, 0..1: rising while it is
 	 * the one fanned (`fanOn`), falling once it isn't. Only sets on their way
 	 * out or back are in here.
 	 */
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read by the frame loop, never rendered
 	const fans = new Map<string, number>();
-	/** The image set fanned out, or on its way. */
+	/** The pile fanned out, or on its way. */
 	let fanOn: string | null = null;
 	/** The ids last handed to the template as `fanning`. */
 	let fanningKey = '';
-	/** Each image set's pile and fan (see #lib/installation/fan), laid out once. */
+	/** Each pile's layout, piled and fanned (see #lib/installation/fan), laid out once. */
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a cache, never rendered
 	const fanLayouts = new Map<string, Fan>();
+	/**
+	 * Each artefact page's shape (width over height), by its URL, as learned
+	 * from its scan once loaded: no page's size is stored, so until then it is
+	 * taken for an A4 sheet. Kept for the life of the page, so a new layout
+	 * starts from the shapes already seen.
+	 */
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a cache, never rendered
+	const pageAspects = new Map<string, number>();
+	/** Counts the shapes learned, so the piles they change are drawn again. */
+	let shapesLearned = $state(0);
+	/** Where each item is placed in the current layout, by its id. */
+	let placedById = new Map<string, Placed>();
 	/** Each card's height when open, as a multiple of its width (see `needOf`). */
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read by the frame loop, never rendered
 	const needs = new Map<string, number>();
@@ -283,8 +296,12 @@
 		};
 	}
 
-	/** An image set's pile and fan. */
+	/**
+	 * A pile's layout, piled and fanned. Read from the markup, it is drawn
+	 * again whenever a page's shape is learned (see `learnShape`).
+	 */
 	function fanOf(item: FieldItem): Fan {
+		void shapesLearned;
 		let fan = fanLayouts.get(item.id);
 		if (!fan) {
 			fan = layoutFan(item.prints?.map((print) => print.aspect) ?? [item.aspect]);
@@ -293,7 +310,29 @@
 		return fan;
 	}
 
-	/** Whether an item is an image set of more than one photograph, so has a fan. */
+	/**
+	 * Takes an artefact page's shape from its scan, once loaded: the print
+	 * takes that shape, and so does the pile when it is the top page. Its
+	 * pile is laid out again, and the frame loop lays the item out afresh at
+	 * its new shape, as long along its longer side as before.
+	 */
+	function learnShape(item: FieldItem, k: number, image: HTMLImageElement) {
+		const print = item.prints?.[k];
+		const aspect = image.naturalWidth / image.naturalHeight;
+		if (!print || !(aspect > 0) || !Number.isFinite(aspect)) return;
+		pageAspects.set(print.src, aspect);
+		if (Math.abs(aspect / print.aspect - 1) < 0.01) return;
+		print.aspect = aspect;
+		if (k === 0) {
+			item.aspect = aspect;
+			const placed = placedById.get(item.id);
+			if (placed) Object.assign(placed, reshaped(placed, aspect));
+		}
+		fanLayouts.delete(item.id);
+		shapesLearned++;
+	}
+
+	/** Whether an item is a pile of more than one print, so has a fan. */
 	const fannable = (item: FieldItem) => (item.prints?.length ?? 0) > 1;
 
 	/**
@@ -345,7 +384,8 @@
 			artefacts: dataset.artefacts,
 			events: dataset.events,
 			imageSets: dataset.images,
-			kinds: kindSet(shown)
+			kinds: kindSet(shown),
+			pageAspect: (url) => pageAspects.get(url)
 		});
 		const laid = layoutField(items, {
 			viewW: window.innerWidth,
@@ -367,6 +407,9 @@
 		sizes.clear();
 		openness.clear();
 		fans.clear();
+		// A pile's pages may have learned their shapes since it was laid out.
+		fanLayouts.clear();
+		placedById = new Map(laid.placed.map((p) => [p.item.id, p]));
 		fanOn = null;
 		visibleKey = null;
 		room = thinningRoom(laid, (p) => (isPicture(p.item) ? 0 : 1));
@@ -592,7 +635,7 @@
 
 			// The bloom: how much of the lens the focused item fills, and how far
 			// its neighbors must part to make room.
-			// The width's share keeps its proportion to the height's. An image set
+			// The width's share keeps its proportion to the height's. A pile
 			// blooms to the size its fan will fill, so its prints come out from
 			// under the top one without growing or shrinking as they go.
 			const bloomOf = (p: Placed) => {
@@ -620,7 +663,7 @@
 			const bestScale = best ? focusScale(best.focus, calm, bloomOf(best.placed)) : 1;
 			const bloomAmount = best ? best.focus * calm : 0;
 
-			// The image set in focus fans out once it has bloomed far enough, and
+			// The pile in focus fans out once it has bloomed far enough, and
 			// any other folds back under its top print.
 			const bestSet = best && fannable(best.placed.item) ? best.placed.item.id : null;
 			const holding = fanOn !== null && fanOn === bestSet && bloomAmount > FAN_CLOSE;
@@ -630,21 +673,21 @@
 			for (const [id, amount] of fans) {
 				const target = id === fanOn ? 1 : 0;
 				const next = amount + (target - amount) * towardFan;
-				// Set on the set's element, and from it every print places itself.
+				// Set on the pile's element, and from it every print places itself.
 				const element = elements.get(id);
 				if (target === 0 && next < 0.001) {
 					fans.delete(id);
 					element?.style.removeProperty('--fan');
 				} else {
 					fans.set(id, next);
-					// Written only when it moves, so a set lying fanned isn't restyled every frame.
+					// Written only when it moves, so a pile lying fanned isn't restyled every frame.
 					const value = ease(next).toFixed(4);
 					if (element && element.style.getPropertyValue('--fan') !== value) {
 						element.style.setProperty('--fan', value);
 					}
 				}
 			}
-			// Drawn whole once the set nearest the center has any focus at all,
+			// Drawn whole once the pile nearest the center has any focus at all,
 			// well before it fans, so the prints beneath are loaded by then.
 			const reaching = best && best.focus > 0 && fannable(best.placed.item) ? bestSet : null;
 			const whole = [...fans.keys()];
@@ -838,7 +881,7 @@
 			const nextBloom = focused && bloomAmount > 0.6 ? id : bloomId === id ? bloomId : null;
 			if (nextBloom !== bloomId) bloomId = nextBloom;
 			if (captionEl && focused && bestSize) {
-				// Under the fan, for an image set fanning out.
+				// Under the fan, for a pile fanning out.
 				const tall = bestFan ? fanBounds(bestFan, fanned).height : 1;
 				const bottom = viewH / 2 + focused.y + (bestSize.height * tall) / 2;
 				captionEl.style.top = `${Math.min(bottom + 18, viewH - 90)}px`;
@@ -1002,9 +1045,10 @@
 			{@attach track(item.id)}
 		>
 			{#if item.prints}
-				<!-- An image set: a pile of prints. Each print lies in the pile or in
-				     the fan by `--fan`, which the frame loop sets on the set as it
-				     fans out, and eases between the two (see `.print`). -->
+				<!-- A pile of prints: an image set's photographs or an artefact's
+				     pages. Each print lies in the pile or in the fan by `--fan`, which
+				     the frame loop sets on the pile as it fans out, and eases between
+				     the two (see `.print`). -->
 				{@const prints = item.prints}
 				{@const fan = fanOf(item)}
 				{#each pileOrder(item, fanning.includes(item.id)) as k (k)}
@@ -1032,6 +1076,9 @@
 							sizes="320px"
 							loading="eager"
 							class="picture"
+							onload={item.kind === 'artefact'
+								? (event: Event) => learnShape(item, k, event.currentTarget as HTMLImageElement)
+								: undefined}
 						/>
 						{#if bloomId === item.id}
 							<img
@@ -1287,7 +1334,7 @@
 		opacity: 1;
 	}
 
-	/* An image set's pile. Its box is the top print's; the prints beneath peek
+	/* A pile. Its box is the top print's; the prints beneath peek
 	   out past it, and fanned, they spill well beyond it, over the water its
 	   neighbors have parted from. So it clips nothing. Its prints are placed in
 	   its own units, as shares of it. */
@@ -1319,6 +1366,15 @@
 		border-radius: 0.8cqmin;
 		overflow: hidden;
 		box-shadow: 0 0.6cqmin 2.4cqmin oklch(0.25 0.03 250 / 0.3);
+	}
+
+	/* An artefact's page is taken for an A4 sheet until its scan loads and
+	   shows its real shape (its size isn't stored, see `learnShape`). Until
+	   then the scan is fitted within the sheet, so it lies on paper: a scan of
+	   another shape shows paper at its edges rather than the pages beneath. */
+	.item.artefact .print {
+		background-color: oklch(0.98 0.012 90);
+		background-image: url('/paper-noise.png');
 	}
 
 	.item.card {

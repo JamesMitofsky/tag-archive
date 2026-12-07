@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+	A4_ASPECT,
 	bloomScale,
+	reshaped,
 	calmness,
 	carryCamera,
 	floorZoom,
@@ -521,24 +523,53 @@ describe('buildFieldItems', () => {
 	const items = buildFieldItems(data);
 	const byId = new Map(items.map((i) => [i.id, i]));
 
-	it('takes each raster page of each artefact, and skips PDFs', () => {
-		expect(items.filter((i) => i.kind === 'artefact').map((i) => i.id)).toEqual([
-			'a1-0',
-			'a1-2',
-			'a2-0'
+	it('floats each artefact as one pile of its raster pages, in order, skipping PDFs', () => {
+		expect(items.filter((i) => i.kind === 'artefact').map((i) => i.id)).toEqual(['a1', 'a2']);
+		const program = byId.get('a1')!;
+		expect(program.prints?.map((p) => p.src)).toEqual([
+			'/artefacts/a_page_1.webp',
+			'/artefacts/a_page_2.webp'
 		]);
+		expect(program.src).toBe('/artefacts/a_page_1.webp');
+		expect(byId.get('a2')!.prints).toHaveLength(1);
+	});
+
+	it('takes every artefact page for an A4 sheet', () => {
+		for (const id of ['a1', 'a2']) {
+			const artefact = byId.get(id)!;
+			expect(artefact.aspect).toBeCloseTo(A4_ASPECT);
+			for (const page of artefact.prints!) expect(page.aspect).toBeCloseTo(A4_ASPECT);
+		}
+	});
+
+	it('takes a page’s learned shape over the A4 guess, the pile its top page’s', () => {
+		const learned = buildFieldItems({
+			...data,
+			pageAspect: (url) => (url === '/artefacts/a_page_1.webp' ? 1.6 : undefined)
+		});
+		const program = learned.find((i) => i.id === 'a1')!;
+		expect(program.prints!.map((p) => p.aspect)).toEqual([1.6, A4_ASPECT]);
+		expect(program.aspect).toBe(1.6);
+	});
+
+	it('leaves out an artefact with no page it can draw', () => {
+		const pdfOnly = buildFieldItems({
+			...data,
+			artefacts: [{ id: 9, artefact: 'PDF', date: null, fileUrls: ['/x.pdf'], event: null }]
+		});
+		expect(pdfOnly.some((i) => i.kind === 'artefact')).toBe(false);
 	});
 
 	it('clusters an event with its artefacts and photographs', () => {
 		const cluster = byId.get('e3')!.cluster;
-		expect(byId.get('a1-0')!.cluster).toBe(cluster);
+		expect(byId.get('a1')!.cluster).toBe(cluster);
 		expect(byId.get('s5')!.cluster).toBe(cluster);
-		expect(byId.get('a2-0')!.cluster).not.toBe(cluster);
+		expect(byId.get('a2')!.cluster).not.toBe(cluster);
 	});
 
 	it('joins the same-titled event nearest in date, not every one of them', () => {
 		expect(byId.get('e6')!.cluster).not.toBe(byId.get('e3')!.cluster);
-		expect(byId.get('a1-0')!.cluster).toBe(byId.get('e3')!.cluster);
+		expect(byId.get('a1')!.cluster).toBe(byId.get('e3')!.cluster);
 	});
 
 	it('draws an event as a card when its picture already floats nearby', () => {
@@ -555,7 +586,7 @@ describe('buildFieldItems', () => {
 			description: 'Two sets.\n\nBring a chair.',
 			hosts: ['Rae', 'The Alley Band']
 		});
-		expect(byId.get('a1-0')!.details).toBeNull();
+		expect(byId.get('a1')!.details).toBeNull();
 		expect(byId.get('s5')!.details).toBeNull();
 	});
 
@@ -568,8 +599,8 @@ describe('buildFieldItems', () => {
 	it('still gathers artefacts by event when the events are hidden', () => {
 		const only = buildFieldItems({ ...data, kinds: new Set(['artefact', 'photo'] as const) });
 		const cluster = (id: string) => only.find((i) => i.id === id)!.cluster;
-		expect(cluster('a1-0')).toBe(cluster('s5'));
-		expect(cluster('a2-0')).not.toBe(cluster('a1-0'));
+		expect(cluster('a1')).toBe(cluster('s5'));
+		expect(cluster('a2')).not.toBe(cluster('a1'));
 	});
 
 	it('gives an event its picture back when the photograph showing it is hidden', () => {
@@ -593,8 +624,9 @@ describe('buildFieldItems', () => {
 		expect(byId.get('s5')!.date).toBe('2019-07-05');
 	});
 
-	it('gives nothing but image sets prints', () => {
-		expect(items.filter((i) => i.prints).map((i) => i.id)).toEqual(['s5']);
+	it('gives prints to everything but events', () => {
+		expect(items.filter((i) => !i.prints).every((i) => i.kind === 'event')).toBe(true);
+		expect(items.filter((i) => i.kind === 'event').some((i) => i.prints)).toBe(false);
 	});
 
 	it('leaves out an image set with no photographs', () => {
@@ -737,5 +769,14 @@ describe('placeMark', () => {
 		// In view from -1,600 to 400, but the marks may only use from -300.
 		const place = placeMark(band, 2600, size, 1, -300, 500, 100)!;
 		expect(place.at).toBe(50);
+	});
+});
+
+describe('reshaped', () => {
+	it('keeps an item as long along its longer side, in its new shape', () => {
+		expect(reshaped({ w: 70, h: 100 }, 1.6)).toEqual({ w: 100, h: 62.5 });
+		const tall = reshaped({ w: 100, h: 62.5 }, 0.5);
+		expect(tall.h).toBe(100);
+		expect(tall.w).toBe(50);
 	});
 });

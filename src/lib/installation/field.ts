@@ -29,7 +29,7 @@ export type EventDetails = {
 	hosts: string[];
 };
 
-/** One photograph of an image set, as a print in its pile (see ./fan). */
+/** One photograph of an image set, or one page of an artefact, as a print in its pile (see ./fan). */
 export type FieldPrint = {
 	src: string;
 	/** Width over height. */
@@ -43,12 +43,13 @@ export type FieldItem = {
 	kind: FieldKind;
 	/**
 	 * The image to show, or null for an event drawn as a card with its title.
-	 * An image set's is its first photograph, the print on top of its pile.
+	 * A pile's is its first print, the one on top.
 	 */
 	src: string | null;
 	/**
-	 * An image set's photographs in its own order, drawn as a pile of prints
-	 * that fans out in the lens (see ./fan); null for anything else.
+	 * An image set's photographs or an artefact's raster pages, in their own
+	 * order, drawn as a pile of prints that fans out in the lens (see ./fan);
+	 * null for an event.
 	 */
 	prints: FieldPrint[] | null;
 	/** Width over height. */
@@ -109,6 +110,20 @@ export type World = {
 export const A4_ASPECT = 1 / Math.SQRT2;
 /** An event with no picture: a small landscape card. */
 export const CARD_ASPECT = 1.3;
+
+/** An item's size at rest: `long` along its longer side, and its `aspect` (width over height). */
+export function restSize(long: number, aspect: number): { w: number; h: number } {
+	return aspect >= 1 ? { w: long, h: long / aspect } : { w: long * aspect, h: long };
+}
+
+/**
+ * A placed item's size at rest once its shape is found to be `aspect` (an
+ * artefact page's, say, learned when its scan loads): as long along its
+ * longer side as before, so it keeps its share of the water.
+ */
+export function reshaped(placed: Pick<Placed, 'w' | 'h'>, aspect: number) {
+	return restSize(Math.max(placed.w, placed.h), aspect);
+}
 
 /** The signed distance from 0 to `d` around a loop of `size`: in [-size/2, size/2]. */
 export function wrapDelta(d: number, size: number): number {
@@ -433,8 +448,7 @@ export function layoutField(items: readonly FieldItem[], options: LayoutOptions)
 				item,
 				x: (lefts[c.year] + (col + 0.5 + (random() - 0.5) * 0.44) * dx) * cell,
 				y: (tops[c.season] + (row + 0.5 + (random() - 0.5) * 0.44) * dy) * cell,
-				w: item.aspect >= 1 ? long : long * item.aspect,
-				h: item.aspect >= 1 ? long / item.aspect : long,
+				...restSize(long, item.aspect),
 				phase: random()
 			});
 		}

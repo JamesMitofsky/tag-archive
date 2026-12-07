@@ -1,17 +1,18 @@
 /**
  * An image set in the Archive Stream floats as a small pile of prints, as it
  * does on /images (see #lib/components/ImageStack): its first photograph on
- * top, two more turned a few degrees either way beneath it. Drawn into the
- * lens, the pile fans out, and every photograph of the set comes out from
- * under the top one to lie beside it, in the set's own order, left to right,
- * along a gentle arc. Out of the lens, the prints slide back under the top one.
+ * top, two more turned a few degrees either way beneath it. A multi-page
+ * artefact floats the same way, as a pile of its pages. Drawn into the lens,
+ * the pile fans out, and every print comes out from under the top one to lie
+ * beside it, in the set's or artefact's own order, left to right, along a
+ * gentle arc. Out of the lens, the prints slide back under the top one.
  *
  * Pure: this decides where each print lies, piled and fanned, and the
  * projector page eases between the two with a single number (see `--fan`).
  *
  * Everything is a share of the pile's box, which has the first photograph's
  * shape: x of its width, y of its height. So the layout holds at whatever size
- * the set is drawn.
+ * the pile is drawn.
  */
 
 /** The most prints a fan lays out. Any past these stay out of it. */
