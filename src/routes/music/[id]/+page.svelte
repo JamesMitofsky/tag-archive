@@ -52,7 +52,7 @@
 </script>
 
 <svelte:head>
-	<title>{album ? `${album.title} · TAG Archive` : 'Album · TAG Archive'}</title>
+	<title>{album ? album.title : 'Album'}</title>
 </svelte:head>
 
 <main

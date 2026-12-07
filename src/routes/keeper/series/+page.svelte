@@ -50,7 +50,7 @@
 </script>
 
 <svelte:head>
-	<title>Series · Cloud Keeper · TAG Archive</title>
+	<title>Series</title>
 </svelte:head>
 
 <main class="relative min-h-dvh overflow-x-hidden px-4 py-8 sm:py-12">

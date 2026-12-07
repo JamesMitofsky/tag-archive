@@ -102,7 +102,7 @@
 </script>
 
 <svelte:head>
-	<title>Edit {data.event.title} · Cloud Keeper</title>
+	<title>Edit {data.event.title}</title>
 </svelte:head>
 
 <main class="relative min-h-dvh overflow-x-hidden px-4 py-8 sm:py-12">

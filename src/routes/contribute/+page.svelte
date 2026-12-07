@@ -37,8 +37,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.signedIn ? 'New artefact · Cloud Keeper' : 'Add to the archive · TAG Archive'}</title
-	>
+	<title>{data.signedIn ? 'New artefact' : 'Add to the archive'}</title>
 </svelte:head>
 
 <!-- Clears the mobile header band (`pt-chrome`) and, from md up, the

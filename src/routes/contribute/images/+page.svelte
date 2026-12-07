@@ -37,8 +37,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.signedIn ? 'New photographs · Cloud Keeper' : 'Add photographs · TAG Archive'}</title
-	>
+	<title>{data.signedIn ? 'New photographs' : 'Add photographs'}</title>
 </svelte:head>
 
 <!-- Clears the mobile header band (`pt-chrome`) and, from md up, the

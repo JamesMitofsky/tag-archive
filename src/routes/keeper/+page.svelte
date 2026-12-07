@@ -225,7 +225,7 @@
 </script>
 
 <svelte:head>
-	<title>Cloud Keeper · TAG Archive</title>
+	<title>Cloud Keeper</title>
 	<!-- Open to everyone (see #lib/access/gate) but deliberately unlinked. -->
 	<meta name="robots" content="noindex" />
 </svelte:head>

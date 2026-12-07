@@ -36,7 +36,7 @@
 </script>
 
 <svelte:head>
-	<title>Accounts · Cloud Keeper</title>
+	<title>Accounts</title>
 </svelte:head>
 
 <main class="relative min-h-dvh overflow-x-hidden px-4 py-8 sm:py-12">
