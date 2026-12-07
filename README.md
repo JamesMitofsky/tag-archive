@@ -426,9 +426,7 @@ its files), where admins also edit and delete them.
 The public section is `/music`: a cloud of albums like the other sections,
 searched across title, artist, event, description, date and **every track's
 title**, so a search for a song finds its album. Opening one lists its tracks
-and leads on to `/music/<id>`, the album's player.
-Links to the section's old home, `/albums` and `/albums/<id>`, redirect there
-permanently. That player is
+and leads on to `/music/<id>`, the album's player. That player is
 `src/lib/components/AlbumPlayer.svelte`, the garden meditation's player made
 general: `/meditation-walk` still plays its static chapters through it.
 
