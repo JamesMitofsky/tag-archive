@@ -7,6 +7,7 @@ import { getRequestEvent } from '$app/server';
 import { db } from '#lib/server/db/index.ts';
 import { siteOrigin } from '#lib/server/origin.ts';
 import { otpResendCooldown } from '#lib/server/otpResendCooldown.ts';
+import { closePassOnSignOut } from '#lib/server/closePassOnSignOut.ts';
 
 export const auth = betterAuth({
 	baseURL: siteOrigin(),
@@ -57,6 +58,8 @@ export const auth = betterAuth({
 			}
 		}),
 		admin({ defaultRole: 'contributor', adminRoles: ['admin'] }),
+		// Signing out closes the archive on that browser too.
+		closePassOnSignOut(),
 		sveltekitCookies(getRequestEvent) // make sure this is the last plugin in the array
 	]
 });

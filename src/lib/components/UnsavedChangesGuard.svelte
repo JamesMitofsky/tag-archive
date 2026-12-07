@@ -2,19 +2,20 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import * as Dialog from '#lib/components/ui/dialog/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
+	import type { UnsavedChanges } from '#lib/unsavedChanges.svelte.ts';
 
-	// Warns before leaving a form with unsaved edits. Snapshots the form's fields on
-	// mount and compares against them lazily at navigation time, so it needs no
-	// per-field wiring: bind the <form> element and drop this in.
+	// Warns before leaving a form with unsaved edits. Whether there are any is
+	// `unsaved`'s call (see UnsavedChanges): the form is wired to it, this only
+	// asks at navigation time.
 	let {
-		form,
+		unsaved,
 		enabled = true,
 		dirty = false,
 		onDiscard,
 		title = 'Discard unsaved changes?',
 		description = 'You have unsaved changes. If you leave now, they will be lost.'
 	}: {
-		form?: HTMLFormElement;
+		unsaved?: UnsavedChanges;
 		enabled?: boolean;
 		/**
 		 * Unsaved work the form's fields don't show: photos taken but not yet
@@ -27,42 +28,13 @@
 		description?: string;
 	} = $props();
 
-	let snapshot: string | null = null;
 	let confirmedLeave = false;
 	let pendingUrl: URL | null = null;
 	let showPrompt = $state(false);
 
-	// Stable, order-preserving serialization of the form's string fields (skips
-	// File entries so forms with uploads don't throw). Custom fields — DateField,
-	// TagsField, ComboField — all mirror into hidden inputs, so they're captured.
-	function serialize(): string {
-		if (!form) return '';
-		const parts: string[] = [];
-		for (const [key, value] of new FormData(form).entries()) {
-			if (typeof value === 'string') parts.push(`${key}=${value}`);
-		}
-		return parts.join('&');
-	}
-
 	function isDirty(): boolean {
-		return enabled && (dirty || (snapshot !== null && serialize() !== snapshot));
+		return enabled && (dirty || (unsaved?.changed ?? false));
 	}
-
-	$effect(() => {
-		// Captured: by the time cleanup runs, the bound `form` prop may already be
-		// null (the form unmounted, e.g. swapped for a thank-you message).
-		const el = form;
-		if (!el) return;
-		// Baseline the current values (including any echoed after a failed submit).
-		if (snapshot === null) snapshot = serialize();
-		// A submit re-baselines: a successful one redirects away without a false
-		// prompt; a cancelled one leaves the form clean at its just-attempted state.
-		const onSubmit = () => {
-			snapshot = serialize();
-		};
-		el.addEventListener('submit', onSubmit);
-		return () => el.removeEventListener('submit', onSubmit);
-	});
 
 	// Client-side (SPA) navigation: cancel, then re-issue once the user confirms.
 	beforeNavigate((nav) => {
