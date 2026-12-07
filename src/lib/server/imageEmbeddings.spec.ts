@@ -36,7 +36,10 @@ function answer(vector: ArrayLike<number>): Response {
 	return Response.json({
 		success: true,
 		errors: [],
-		result: { object: 'list', data: [{ object: 'embedding', index: 0, embedding: [...vector] }] }
+		result: {
+			object: 'list',
+			data: [{ object: 'embedding', index: 0, embedding: Array.from(vector) }]
+		}
 	});
 }
 

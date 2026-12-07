@@ -12,15 +12,17 @@ import type { EventItem } from '#lib/events.ts';
 import type { LiveArrival } from '#lib/live.ts';
 import type { PublicImageSet } from '#lib/images/types.ts';
 import { normalizeContentQuery } from '#lib/images/cards.ts';
+import type { PublicAlbum } from '#lib/albums/types.ts';
 
 export type Dataset = {
 	artefacts: ArtefactWithEvent[];
 	events: EventItem[];
 	people: string[];
 	images: PublicImageSet[];
+	albums: PublicAlbum[];
 };
 
-const EMPTY: Dataset = { artefacts: [], events: [], people: [], images: [] };
+const EMPTY: Dataset = { artefacts: [], events: [], people: [], images: [], albums: [] };
 
 /**
  * GET a gated archive path. A 401 means the gate turned us away: the pass lapsed
@@ -96,4 +98,8 @@ export async function loadContentMatches(q: string, signal?: AbortSignal): Promi
 	if (!query) return [];
 	const res = await gatedFetch(`/api/images/search?q=${encodeURIComponent(query)}`, { signal });
 	return res ? res.json() : [];
+}
+
+export async function loadAlbums(): Promise<PublicAlbum[]> {
+	return (await fetchDataset()).albums ?? [];
 }
