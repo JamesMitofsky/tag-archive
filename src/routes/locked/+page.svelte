@@ -20,7 +20,7 @@
 </script>
 
 <svelte:head>
-	<title>TAG Archive</title>
+	<title>Locked</title>
 </svelte:head>
 
 <main class="relative flex min-h-screen items-center justify-center overflow-hidden p-4">

@@ -60,6 +60,10 @@
 	const preview = (at: number) => `/?sky-at=${encodeURIComponent(new Date(at).toISOString())}`;
 </script>
 
+<svelte:head>
+	<title>Sky</title>
+</svelte:head>
+
 <main class="mx-auto max-w-5xl bg-white/90 p-6 pt-24 text-sm text-gray-800">
 	<h1 class="text-xl font-semibold">Sky over Washington, DC — {dcDay}</h1>
 	<p class="mt-1 text-gray-600">

@@ -93,6 +93,10 @@
 	}
 </script>
 
+<svelte:head>
+	<title>Images</title>
+</svelte:head>
+
 <!-- A search waits a little longer for typing to pause than the other clouds'
      do: besides the sets' own words, it asks the server which photographs show
      what was typed (#lib/search `searchImageCards`), and a word should be one
