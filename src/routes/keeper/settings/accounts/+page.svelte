@@ -32,7 +32,7 @@
 	const quietButton =
 		'inline-flex items-center gap-1.5 rounded-sm border border-gray-300 px-3 py-1.5 text-sm text-gray-800 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50';
 	const selectClass =
-		'rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 focus:border-gray-500 focus:ring-1 focus:ring-gray-500 focus:outline-none';
+		'rounded-sm border border-gray-300 bg-white py-1.5 pr-9 pl-2 text-sm text-gray-900 focus:border-gray-500 focus:ring-1 focus:ring-gray-500 focus:outline-none';
 </script>
 
 <svelte:head>
