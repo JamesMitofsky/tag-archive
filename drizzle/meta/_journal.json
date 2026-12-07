@@ -124,8 +124,22 @@
     {
       "idx": 17,
       "version": "6",
-      "when": 1796676580421,
-      "tag": "0017_image_embeddings",
+      "when": 1796675582076,
+      "tag": "0017_listener_artefacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796680872864,
+      "tag": "0018_listener_albums_walk",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796683471249,
+      "tag": "0019_image_embeddings",
       "breakpoints": true
     }
   ]

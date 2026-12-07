@@ -11,13 +11,13 @@
 </script>
 
 <svelte:head>
-	<title>Review albums · Cloud Keeper · TAG Archive</title>
+	<title>Review music · Cloud Keeper · TAG Archive</title>
 </svelte:head>
 
 <main class="relative min-h-dvh overflow-x-hidden px-4 py-8 sm:py-12">
 	<div class="relative z-10 mx-auto w-full max-w-2xl">
 		<header class="mb-8">
-			<h1 class="text-2xl font-semibold tracking-tight text-[#14120f]">Review albums</h1>
+			<h1 class="text-2xl font-semibold tracking-tight text-[#14120f]">Review music</h1>
 			<p class="mt-1 text-sm text-gray-600">
 				{data.albums.length}
 				{data.albums.length === 1 ? 'album' : 'albums'} awaiting approval. Open one to listen before you
@@ -41,7 +41,7 @@
 							{i % 2 === 0 ? '-rotate-[0.35deg]' : 'rotate-[0.4deg]'}"
 						>
 							<h3 class="font-medium break-words">
-								<a href="/keeper/albums/{item.id}" class="underline-offset-2 hover:underline">
+								<a href="/keeper/music/{item.id}" class="underline-offset-2 hover:underline">
 									{item.title}
 								</a>
 							</h3>

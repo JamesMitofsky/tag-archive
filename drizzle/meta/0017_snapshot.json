@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f1791068-2683-4638-ab63-9b45e37557b0",
+  "id": "722a89ab-b243-46d6-9889-4ab8a243c55b",
   "prevId": "fab19195-c157-457a-8a99-2ad397e89738",
   "tables": {
     "album": {
@@ -1118,59 +1118,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "image_embedding": {
-      "name": "image_embedding",
-      "columns": {
-        "image_id": {
-          "name": "image_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "model": {
-          "name": "model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "vector": {
-          "name": "vector",
-          "type": "F32_BLOB(768)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "image_embedding_image_id_image_id_fk": {
-          "name": "image_embedding_image_id_image_id_fk",
-          "tableFrom": "image_embedding",
-          "tableTo": "image",
-          "columnsFrom": [
-            "image_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "image_set": {
       "name": "image_set",
       "columns": {
@@ -1308,6 +1255,129 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "listener_artefact": {
+      "name": "listener_artefact",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "artefact_id": {
+          "name": "artefact_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "listener_artefact_artefact_id_idx": {
+          "name": "listener_artefact_artefact_id_idx",
+          "columns": [
+            "artefact_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "listener_artefact_user_id_user_id_fk": {
+          "name": "listener_artefact_user_id_user_id_fk",
+          "tableFrom": "listener_artefact",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "listener_artefact_artefact_id_artefact_id_fk": {
+          "name": "listener_artefact_artefact_id_artefact_id_fk",
+          "tableFrom": "listener_artefact",
+          "tableTo": "artefact",
+          "columnsFrom": [
+            "artefact_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "listener_artefact_created_by_user_id_fk": {
+          "name": "listener_artefact_created_by_user_id_fk",
+          "tableFrom": "listener_artefact",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "listener_artefact_updated_by_user_id_fk": {
+          "name": "listener_artefact_updated_by_user_id_fk",
+          "tableFrom": "listener_artefact",
+          "tableTo": "user",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "listener_artefact_user_id_artefact_id_pk": {
+          "columns": [
+            "user_id",
+            "artefact_id"
+          ],
+          "name": "listener_artefact_user_id_artefact_id_pk"
+        }
+      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

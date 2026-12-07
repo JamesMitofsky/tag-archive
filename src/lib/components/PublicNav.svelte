@@ -1,9 +1,5 @@
-<script lang="ts">
-	import { Dialog as DialogPrimitive } from 'bits-ui';
-	import { afterNavigate } from '$app/navigation';
-	import Drawing from '#lib/components/Drawing.svelte';
-
-	type NavLink = {
+<script lang="ts" module>
+	export type NavLink = {
 		href: string;
 		/** The link's accessible name. */
 		label: string;
@@ -12,15 +8,24 @@
 		/** The button's words, set in type if the drawing can't be shown (see Drawing). */
 		text: string;
 	};
+</script>
 
-	const links: NavLink[] = [
+<script lang="ts">
+	import { Dialog as DialogPrimitive } from 'bits-ui';
+	import { afterNavigate } from '$app/navigation';
+	import Drawing from '#lib/components/Drawing.svelte';
+
+	/** The public archive's sections, unless a page names others (a listener's, see #lib/listening). */
+	const ARCHIVE_LINKS: NavLink[] = [
 		{ href: '/', label: 'Artefacts', src: '/drawing/icons/artefacts.webp', text: 'Artefacts' },
 		{ href: '/events', label: 'Events', src: '/drawing/icons/events.webp', text: 'Events' },
 		{ href: '/images', label: 'Images', src: '/drawing/icons/images.webp', text: 'Images' },
-		{ href: '/albums', label: 'Albums', src: '/drawing/icons/albums.webp', text: 'Albums' }
+		{ href: '/music', label: 'Music', src: '/drawing/icons/music.webp', text: 'Music' }
 		// Sign-in lives at /keeper, deliberately unlinked: only admins sign in, and
 		// they keep its door link (see #lib/access/door.server).
 	];
+
+	let { links = ARCHIVE_LINKS }: { links?: NavLink[] } = $props();
 
 	/**
 	 * The typeset stand-in for a nav icon that can't be shown: its words in an

@@ -1,4 +1,15 @@
-import { and, desc, eq, exists, getTableColumns, inArray, like, or, sql } from 'drizzle-orm';
+import {
+	and,
+	desc,
+	eq,
+	exists,
+	getTableColumns,
+	inArray,
+	like,
+	or,
+	sql,
+	type SQL
+} from 'drizzle-orm';
 import { client, db } from './index';
 import { purgeArchiveCache } from '../cache';
 import { deleteUnreferencedImages } from '../uploads';
@@ -367,9 +378,13 @@ export async function loadPublicDataset(): Promise<PublicDataset> {
  * newest first, each with its tracks in play order, every column picked one
  * by one. An album with no tracks is a create that failed halfway, and is
  * left out.
+ *
+ * `scope`, a condition on `album`, narrows it further: a listener's page asks
+ * for the albums given to them (#lib/server/listeners) and gets them in the
+ * same public shape, through the same whitelist.
  */
-async function loadPublicAlbums(): Promise<PublicAlbum[]> {
-	const vetted = eq(album.proposedAddition, false);
+export async function loadPublicAlbums(scope?: SQL): Promise<PublicAlbum[]> {
+	const vetted = and(eq(album.proposedAddition, false), scope);
 	const [albumRows, trackRows] = await Promise.all([
 		db
 			.select({

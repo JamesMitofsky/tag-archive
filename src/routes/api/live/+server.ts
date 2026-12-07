@@ -19,9 +19,10 @@ import type { RequestHandler } from './$types';
  * Gated like every other /api path: middleware.ts and hooks.server.ts refuse a
  * caller without a pass, before the cache.
  *
- * Open to every pass holder, not only admins, although only the admin page
- * reads it. Every row and field here is already in /api/dataset, which every
- * pass holder gets, so an admin-only feed would hide nothing. It would also
+ * Open to every pass that opens the site, not only admins', although only the
+ * admin page reads it. Every row and field here is already in /api/dataset,
+ * which every such pass gets, so an admin-only feed would hide nothing. (A
+ * listener's pass opens neither, see `passOpens` in #lib/access/gate.) It would also
  * cost the cache: the middleware in front of the CDN can check a pass but not
  * a role, so an admin check would mean running a function on every poll.
  */

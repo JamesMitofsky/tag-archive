@@ -1,5 +1,11 @@
 import type { PlayerTrack } from '#lib/components/AlbumPlayer.svelte';
 
+/** What the walk is called, on its page and in a listener's nav. */
+export const WALK_TITLE = 'Garden Meditation';
+
+/** Where the player keeps the listener's place, on every page that plays the walk. */
+export const WALK_STORAGE_KEY = 'meditation-walk:position';
+
 /**
  * The chapters of the meditation walk, in playback order.
  *
