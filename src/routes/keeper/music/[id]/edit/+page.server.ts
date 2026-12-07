@@ -9,7 +9,7 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ params, locals }) => {
 	// Editing is admin-only; bounce anyone else back to the album's page.
 	if (!locals.user) throw redirect(303, '/keeper');
-	if (locals.user.role !== 'admin') throw redirect(303, `/keeper/albums/${params.id}`);
+	if (locals.user.role !== 'admin') throw redirect(303, `/keeper/music/${params.id}`);
 
 	const id = idSchema.safeParse(params.id);
 	if (!id.success) throw error(404, 'Album not found');
@@ -62,7 +62,7 @@ export const actions: Actions = {
 		const saved = await updateAlbum(id.data, data, locals.user.id, { version });
 		if (!saved.ok) return fail(400, { albumError: saved.message, values });
 
-		throw redirect(303, `/keeper/albums/${id.data}`);
+		throw redirect(303, `/keeper/music/${id.data}`);
 	},
 
 	deleteAlbum: async ({ request, params, locals }) => {
@@ -82,6 +82,6 @@ export const actions: Actions = {
 		if (!(await deleteAlbum(id.data, { version })) && (await loadAlbum(id.data))) {
 			return fail(409, { albumError: STALE_REFUSAL });
 		}
-		throw redirect(303, '/keeper/albums');
+		throw redirect(303, '/keeper/music');
 	}
 };

@@ -46,18 +46,18 @@
 </script>
 
 <svelte:head>
-	<title>Albums · Cloud Keeper · TAG Archive</title>
+	<title>Music · Cloud Keeper · TAG Archive</title>
 </svelte:head>
 
 <main class="relative min-h-dvh overflow-x-hidden px-4 py-8 sm:py-12">
 	<div class="relative z-10 mx-auto w-full max-w-2xl">
 		<header class="mb-8 flex items-start justify-between gap-4">
 			<div>
-				<h1 class="text-2xl font-semibold tracking-tight text-[#14120f]">Albums</h1>
+				<h1 class="text-2xl font-semibold tracking-tight text-[#14120f]">Music</h1>
 				<BackButton class="mt-2" />
 			</div>
 			<a
-				href="/keeper/albums/new"
+				href="/keeper/music/new"
 				aria-label="Add an album"
 				title="Add an album"
 				class="rounded-full border border-white/40 bg-white/25 p-2.5 text-gray-700 shadow-sm backdrop-blur-md transition hover:bg-white/40 hover:text-gray-900"
@@ -113,7 +113,7 @@
 										<!-- Stretched link: the ::after overlay makes the whole card open the album. -->
 										<h3 class="min-w-0 font-medium break-words">
 											<a
-												href="/keeper/albums/{item.id}"
+												href="/keeper/music/{item.id}"
 												class="after:absolute after:inset-0 after:z-[1]"
 											>
 												{item.title}

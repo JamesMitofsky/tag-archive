@@ -43,8 +43,8 @@ describe('accessDecision (no pass)', () => {
 		'/contribute',
 		'/contribute/images',
 		'/meditation-walk',
-		'/albums',
-		'/albums/3',
+		'/music',
+		'/music/3',
 		'/demo'
 	])('sends a page view of %s to the locked page', (path) => {
 		expect(page(path)).toBe('redirect');

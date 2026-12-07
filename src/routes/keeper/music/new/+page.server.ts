@@ -46,6 +46,6 @@ export const actions: Actions = {
 		}
 		if (!created.ok) return fail(400, { albumError: created.message, values });
 
-		throw redirect(303, `/keeper/albums/${created.id}?created`);
+		throw redirect(303, `/keeper/music/${created.id}?created`);
 	}
 };

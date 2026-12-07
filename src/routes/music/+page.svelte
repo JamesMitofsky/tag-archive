@@ -24,20 +24,19 @@
 	load={loadAlbums}
 	filter={filterAlbums}
 	dateOf={(item) => item.date}
-	ariaLabel="Search albums"
+	ariaLabel="Search music"
 	card={sheet}
 	{placeholderMark}
 />
 
 {#snippet placeholderMark()}
-	<!-- Typeset until its drawing is added at this path (see Drawing). -->
 	<Drawing
-		src="/drawing/text/albums.webp"
+		src="/drawing/text/music.webp"
 		alt=""
 		aria-hidden="true"
-		text="Albums"
-		textClass="text-xl text-gray-600"
-		class="h-7 w-auto"
+		width="398"
+		height="149"
+		class="h-5 w-auto"
 	/>
 {/snippet}
 
@@ -58,7 +57,7 @@
 				{#if isOpen}
 					<!-- Only while open: a closed card is itself a button. -->
 					<a
-						href="/albums/{item.id}"
+						href="/music/{item.id}"
 						class="mb-2 inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-gray-900 px-3 py-1.5 text-sm font-medium text-white shadow-sm transition hover:bg-gray-700"
 					>
 						<PlayIcon size={14} weight="fill" /> Listen

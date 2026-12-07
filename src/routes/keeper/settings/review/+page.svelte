@@ -26,8 +26,8 @@
 			count: data.pending.images
 		},
 		{
-			href: '/keeper/settings/review/albums',
-			label: 'Albums',
+			href: '/keeper/settings/review/music',
+			label: 'Music',
 			icon: VinylRecordIcon,
 			count: data.pending.albums
 		},

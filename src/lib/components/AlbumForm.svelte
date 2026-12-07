@@ -16,7 +16,7 @@
 	import { createValidator } from '#lib/validation/client.svelte.ts';
 	import { createAlbumSuite, parseAlbumForm, type AlbumFormValues } from '#lib/validation/album.ts';
 
-	// The album form, shared by /keeper/albums/new and an album's edit page.
+	// The album form, shared by /keeper/music/new and an album's edit page.
 	// Each page posts to its own action, which decides what becomes of the
 	// album; this only collects and validates the fields. Tracks upload as soon
 	// as they are picked (see TrackUploader), which writes the track fields;

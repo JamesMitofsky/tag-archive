@@ -50,8 +50,8 @@ function detailName(path: string): string | null {
 		return id === 'new' || id === 'add' ? null : morphName('image', id);
 	}
 
-	// Album detail: /keeper/albums/{id} (id ≠ new).
-	const album = p.match(/^\/keeper\/albums\/([^/]+)$/);
+	// Album detail: /keeper/music/{id} (id ≠ new).
+	const album = p.match(/^\/keeper\/music\/([^/]+)$/);
 	if (album) {
 		const id = album[1];
 		return id === 'new' ? null : morphName('album', id);
@@ -64,7 +64,7 @@ const isArtefactsList = (p: string) => stripTrailingSlash(p) === '/keeper/artefa
 const isEventsList = (p: string) => stripTrailingSlash(p) === '/keeper/events';
 const isSeriesList = (p: string) => stripTrailingSlash(p) === '/keeper/series';
 const isImagesList = (p: string) => stripTrailingSlash(p) === '/keeper/images';
-const isAlbumsList = (p: string) => stripTrailingSlash(p) === '/keeper/albums';
+const isAlbumsList = (p: string) => stripTrailingSlash(p) === '/keeper/music';
 
 // Returns the morph name to run for a from→to navigation, or null if the pair is
 // not an in-scope list↔detail move (either direction).
