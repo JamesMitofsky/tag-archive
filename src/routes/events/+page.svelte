@@ -9,6 +9,10 @@
 	import OptimizedImage from '#lib/components/OptimizedImage.svelte';
 </script>
 
+<svelte:head>
+	<title>Events</title>
+</svelte:head>
+
 <CardCloud
 	load={loadEvents}
 	filter={filterEvents}

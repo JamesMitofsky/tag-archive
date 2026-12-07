@@ -12,6 +12,10 @@
 	);
 </script>
 
+<svelte:head>
+	<title>{page.status === 404 ? 'Not found' : 'Error'}</title>
+</svelte:head>
+
 <main class="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
 	<div class="relative z-10 max-w-md px-8 py-10 text-center text-gray-900">
 		<p class="font-friendly text-6xl font-medium tracking-tight text-gray-800">Whoops</p>
