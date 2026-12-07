@@ -14,13 +14,23 @@
 	import PublicNav from '#lib/components/PublicNav.svelte';
 	import TapToast from '#lib/components/TapToast.svelte';
 	import Presence from '#lib/access/Presence.svelte';
-	import { INSTALLATION_PATH, isUnder, KEEPER_PATH, LOCKED_PATH } from '#lib/access/paths.ts';
+	import {
+		INSTALLATION_PATH,
+		isUnder,
+		KEEPER_PATH,
+		LISTENER_PATH,
+		LOCKED_PATH
+	} from '#lib/access/paths.ts';
 
 	let { children } = $props();
 
 	// The installation's projector and iPad pages are the whole screen: no home
 	// mark, nav or toasts over them.
 	const installation = $derived(isUnder(page.url.pathname, INSTALLATION_PATH));
+
+	// A listener's pages are all their pass opens (see #lib/access/gate), so from
+	// there the mark leads back to them rather than to an archive they can't open.
+	const onListenerPage = $derived(isUnder(page.url.pathname, LISTENER_PATH));
 
 	// Shared-element morph for keeper list ↔ item navigations. Setting morph.name
 	// makes the matching card (shell + title/meta/tags) reactively carry its
@@ -65,7 +75,7 @@
      md up the page rarely scrolls and the mark stays pinned. -->
 {#if !installation}
 	<a
-		href="/"
+		href={onListenerPage ? LISTENER_PATH : '/'}
 		aria-label="Home"
 		data-cloud-block
 		style="--fade-delay: 120ms"
@@ -75,8 +85,10 @@
 	</a>
 {/if}
 
-<!-- No nav on the locked page: every link would lead straight back to it. -->
-{#if !page.url.pathname.startsWith(KEEPER_PATH) && page.url.pathname !== LOCKED_PATH && !installation}
+<!-- No nav on the locked page: every link would lead straight back to it. Nor
+     on a listener's pages, whose pass opens none of the pages it names: they
+     draw their own (src/routes/listening/+layout.svelte). -->
+{#if !page.url.pathname.startsWith(KEEPER_PATH) && page.url.pathname !== LOCKED_PATH && !installation && !onListenerPage}
 	<PublicNav />
 {/if}
 

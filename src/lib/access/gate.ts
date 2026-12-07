@@ -4,7 +4,8 @@
  * brought an unlock key (./key.server), and
  * have had the site on screen since (the pass drifts shut after a while away,
  * see ./presence), and signed-in keepers.
- * This decides what happens to a request WITHOUT a valid pass. It is enforced
+ * This decides what happens to a request WITHOUT a valid pass, or with one
+ * that does not open its path (a listener's, see `passOpens`). It is enforced
  * twice, from this one list:
  *
  *  - middleware.ts (Vercel Routing Middleware), in front of everything — the
@@ -21,7 +22,15 @@
 
 import { opensDoor } from './door.server.js';
 import { carriesKey, UNLOCK_PATH } from './key.server.js';
-import { CONTRIBUTE_PATH, isUnder, KEEPER_PATH, LOCKED_PATH, PRESENCE_PATH } from './paths.js';
+import { opensSite, type Pass } from './pass.js';
+import {
+	CONTRIBUTE_PATH,
+	isUnder,
+	KEEPER_PATH,
+	LISTENER_PATH,
+	LOCKED_PATH,
+	PRESENCE_PATH
+} from './paths.js';
 
 export { LOCKED_PATH };
 
@@ -76,6 +85,58 @@ export function routePath(pathname: string): string {
 export function isOpenPath(pathname: string): boolean {
 	const route = routePath(pathname);
 	return OPEN_EXACT.has(route) || OPEN_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
+/**
+ * What a listener's pass opens beyond the always-open paths (see ./pass and
+ * #lib/roles): their own pages, with their client-side data loads, one for
+ * each kind of thing an admin can give them (#lib/listening):
+ *
+ *   /listening                      their artefacts
+ *   /listening/music                their albums
+ *   /listening/music/<id>           one album's player
+ *   /listening/meditation-walk      the walk
+ *
+ * Named one by one, not everything under /listening, so that a page added
+ * there later stays shut to a listener until it is added here too. Which
+ * artefacts, albums and walk a listener sees on these pages is settled by each
+ * page's load, by their session, which only SvelteKit can read
+ * (#lib/server/listenerPage): this gate can't, so it opens the pages and
+ * leaves the choosing to them.
+ */
+const LISTENER_PAGES = new RegExp(
+	`^${LISTENER_PATH}(?:/music(?:/[1-9][0-9]*)?|/meditation-walk)?$`
+);
+
+/**
+ * Also open to a listener: the image optimizer their pages draw scans
+ * through. It only ever fetches the bucket's URLs (`remotePatterns` in
+ * vite.config.ts, no local patterns), which are public anyway, so opening it
+ * shows a listener nothing a page didn't. Files shipped with the deployment
+ * (scans, the walk's audio) open by file grant (./fileGrant).
+ */
+const LISTENER_OPEN_EXACT = new Set(['/_vercel/image']);
+
+/**
+ * Whether `pass` opens this path on its own. Every kind but a listener's opens
+ * everything; a listener's only their own pages (see LISTENER_PAGES).
+ * Anything a pass doesn't open is decided as if there were no pass at all
+ * (`accessDecision`), so a listener still reaches the always-open paths, the
+ * door and the unlock page.
+ */
+export function passOpens(pass: Pick<Pass, 'kind'>, pathname: string): boolean {
+	if (opensSite(pass)) return true;
+	const route = routePath(pathname);
+	return LISTENER_PAGES.test(route) || LISTENER_OPEN_EXACT.has(route);
+}
+
+/**
+ * Where a page view the pass doesn't open is sent: a listener to their own
+ * page, since the locked page would tell them to tap a Cube they were given an
+ * account to do without; anyone else to the locked page.
+ */
+export function refusedPagePath(pass: Pick<Pass, 'kind'> | null | undefined): string {
+	return pass && !opensSite(pass) ? LISTENER_PATH : LOCKED_PATH;
 }
 
 /**
