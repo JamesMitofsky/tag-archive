@@ -387,6 +387,8 @@ describe('passOpens (a listener’s pass)', () => {
 			'/contribute',
 			'/contribute/images',
 			'/api/dataset',
+			'/api/live',
+			'/installation',
 			'/api/scans',
 			'/api/images/upload-url',
 			'/artefacts/a.webp',

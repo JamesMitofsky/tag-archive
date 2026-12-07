@@ -14,9 +14,19 @@
 	import PublicNav from '#lib/components/PublicNav.svelte';
 	import TapToast from '#lib/components/TapToast.svelte';
 	import Presence from '#lib/access/Presence.svelte';
-	import { KEEPER_PATH, LISTENER_PATH, LOCKED_PATH } from '#lib/access/paths.ts';
+	import {
+		INSTALLATION_PATH,
+		isUnder,
+		KEEPER_PATH,
+		LISTENER_PATH,
+		LOCKED_PATH
+	} from '#lib/access/paths.ts';
 
 	let { children } = $props();
+
+	// The installation's projector and iPad pages are the whole screen: no home
+	// mark, nav or toasts over them.
+	const installation = $derived(isUnder(page.url.pathname, INSTALLATION_PATH));
 
 	// A listener's page is all their pass opens (see #lib/access/gate), so from
 	// there the mark leads back to it rather than to an archive they can't open.
@@ -63,23 +73,27 @@
      top of the document rather than the viewport, so it scrolls away with the
      page like any in-flow header; pages reserve its band with `pt-chrome`. From
      md up the page rarely scrolls and the mark stays pinned. -->
-<a
-	href={onListenerPage ? LISTENER_PATH : '/'}
-	aria-label="Home"
-	data-cloud-block
-	style="--fade-delay: 120ms"
-	class="load-fade absolute top-3 left-3 z-40 touch-manipulation p-2 transition-opacity duration-100 hover:opacity-70 md:fixed"
->
-	<Drawing src="/drawing/text/tag-archive.webp" alt="Home" class="w-44 max-w-[32vw]" />
-</a>
+{#if !installation}
+	<a
+		href={onListenerPage ? LISTENER_PATH : '/'}
+		aria-label="Home"
+		data-cloud-block
+		style="--fade-delay: 120ms"
+		class="load-fade absolute top-3 left-3 z-40 touch-manipulation p-2 transition-opacity duration-100 hover:opacity-70 md:fixed"
+	>
+		<Drawing src="/drawing/text/tag-archive.webp" alt="Home" class="w-44 max-w-[32vw]" />
+	</a>
+{/if}
 
 <!-- No nav on the locked page: every link would lead straight back to it. Nor
      on a listener's page, whose pass opens none of the pages it names. -->
-{#if !page.url.pathname.startsWith(KEEPER_PATH) && page.url.pathname !== LOCKED_PATH && !onListenerPage}
+{#if !page.url.pathname.startsWith(KEEPER_PATH) && page.url.pathname !== LOCKED_PATH && !installation && !onListenerPage}
 	<PublicNav />
 {/if}
 
-<TapToast />
+{#if !installation}
+	<TapToast />
+{/if}
 
 <!-- Keeps the pass alive while the site is on screen. Not on the locked page,
      where there is no pass to keep. -->

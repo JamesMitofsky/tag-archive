@@ -16,7 +16,13 @@
 </svelte:head>
 
 {#if data.artefacts.length > 0}
-	<CardCloud {load} filter={filterArtefacts} card={page} {placeholderMark} />
+	<CardCloud
+		{load}
+		filter={filterArtefacts}
+		dateOf={(item) => item.date}
+		card={page}
+		{placeholderMark}
+	/>
 {:else}
 	<main class="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
 		<div class="relative z-10 max-w-md px-8 py-10 text-center text-gray-900">
