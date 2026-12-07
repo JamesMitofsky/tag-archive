@@ -5,7 +5,8 @@
  * better-auth upgrade that changes their behavior fails here first: OTP sign-in,
  * an admin creating a keeper with the app's own `contributor` role, and the
  * account-created magic link. Also the 30-second wait between sign-in codes
- * (#lib/server/otpResendCooldown), which rides on better-auth's hook pipeline.
+ * (#lib/server/otpResendCooldown) and the access pass going at sign-out
+ * (#lib/server/closePassOnSignOut), which ride on better-auth's hook pipeline.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
@@ -32,11 +33,23 @@ vi.mock('#lib/server/email.ts', () => ({
 }));
 
 // sveltekitCookies writes the session cookie onto the current request event.
-// Outside a server there is none, so stand in one that keeps a cookie jar.
-const jar = vi.hoisted(() => new Map<string, string>());
+// Outside a server there is none, so stand in one that keeps a cookie jar, and
+// drops a cookie written with `maxAge: 0` as a browser would. `written` keeps
+// the last write of each cookie, attributes and all.
+type CookieWrite = { value: string; path?: string; maxAge?: number };
+const { jar, written } = vi.hoisted(() => ({
+	jar: new Map<string, string>(),
+	written: new Map<string, CookieWrite>()
+}));
 vi.mock('$app/server', () => ({
 	getRequestEvent: () => ({
-		cookies: { set: (name: string, value: string) => void jar.set(name, value) }
+		cookies: {
+			set: (name: string, value: string, options: Omit<CookieWrite, 'value'> = {}) => {
+				written.set(name, { value, ...options });
+				if (options.maxAge === 0) jar.delete(name);
+				else jar.set(name, value);
+			}
+		}
 	})
 }));
 
@@ -45,6 +58,7 @@ const { db } = await import('#lib/server/db/index.ts');
 const { user } = await import('#lib/server/db/auth.schema.ts');
 const { auth } = await import('#lib/server/auth.ts');
 const { cooldownRetryAfter } = await import('#lib/server/otpResendCooldown.ts');
+const { mintPass, PASS_COOKIE } = await import('#lib/access/pass.ts');
 
 beforeAll(migrateTestDatabase);
 
@@ -113,6 +127,41 @@ describe('auth flows', () => {
 				headers: signedInHeaders()
 			})
 		).rejects.toThrow();
+	});
+});
+
+describe('signing out', () => {
+	/** Sign in, and hold the pass a session is handed (#lib/server/access). */
+	async function signedInWithPass(email: string) {
+		await signInWithOtp(email);
+		const { token } = await mintPass(process.env.BETTER_AUTH_SECRET!, 'k');
+		jar.set(PASS_COOKIE, token);
+		written.clear();
+	}
+
+	it('takes the access pass away along with the session', async () => {
+		await signedInWithPass('leaving@example.com');
+		await auth.api.signOut({ headers: signedInHeaders() });
+
+		expect(written.get(PASS_COOKIE)).toMatchObject({ value: '', path: '/', maxAge: 0 });
+		expect(jar.has(PASS_COOKIE)).toBe(false);
+		expect(await auth.api.getSession({ headers: signedInHeaders() })).toBeNull();
+	});
+
+	it('takes it away over the public endpoint too, not only the server call', async () => {
+		await signedInWithPass('leaving-http@example.com');
+		const res = await auth.handler(
+			new Request(`${ORIGIN}/api/auth/sign-out`, {
+				method: 'POST',
+				headers: { cookie: signedInHeaders().get('cookie')!, origin: ORIGIN }
+			})
+		);
+
+		expect(res.status).toBe(200);
+		const expiry = res.headers.getSetCookie().find((c) => c.startsWith(`${PASS_COOKIE}=`));
+		expect(expiry).toMatch(new RegExp(`^${PASS_COOKIE}=;`));
+		expect(expiry).toMatch(/Max-Age=0/i);
+		expect(expiry).toMatch(/Path=\//i);
 	});
 });
 
