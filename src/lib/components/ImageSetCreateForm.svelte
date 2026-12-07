@@ -13,6 +13,7 @@
 	import { createValidator } from '#lib/validation/client.svelte.ts';
 	import FieldError from '#lib/components/FieldError.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { UnsavedChanges } from '#lib/unsavedChanges.svelte.ts';
 
 	// The new-image-set form, shared by the public /contribute/images page and
 	// the keeper-only /keeper/images/new. Each page posts to its own
@@ -49,6 +50,7 @@
 	);
 	const validator = createValidator(createImageSetSuite(), () => errors);
 	let formEl = $state<HTMLFormElement>();
+	const unsaved = new UnsavedChanges();
 	function revalidate() {
 		if (formEl) validator.run(parseImageSetForm(new FormData(formEl)));
 	}
@@ -95,15 +97,16 @@
 	const inkButton = 'bg-[#14120f] text-white transition hover:bg-[#33302a]';
 </script>
 
-<UnsavedChangesGuard form={formEl} />
+<UnsavedChangesGuard {unsaved} />
 <form
 	class="mt-6 space-y-5"
 	method="POST"
 	action="?/createImageSet"
 	bind:this={formEl}
+	{@attach unsaved.form}
 	oninput={revalidate}
 	onfocusout={markTouched}
-	use:enhance={({ formData, cancel }) => {
+	use:enhance={unsaved.enhance(({ formData, cancel }) => {
 		// The button waits for uploads, but an Enter key press in a field
 		// doesn't ask it.
 		if (uploading || failedUploads > 0) {
@@ -120,7 +123,7 @@
 			await update();
 			submitting = false;
 		};
-	}}
+	})}
 >
 	{#each imageIds as id (id)}
 		<input type="hidden" name="imageIds" value={id} />
