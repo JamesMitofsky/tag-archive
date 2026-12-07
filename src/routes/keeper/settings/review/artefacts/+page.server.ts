@@ -6,7 +6,7 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals }) => {
 	// Admin-only review tool; bounce everyone else back to settings.
 	if (!locals.user) throw redirect(303, '/keeper');
-	if (locals.user.role !== 'admin') throw redirect(303, '/keeper/settings');
+	if (locals.user.role !== 'admin') throw redirect(303, '/keeper');
 
 	return {
 		user: { email: locals.user.email, role: locals.user.role },

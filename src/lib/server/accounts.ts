@@ -4,7 +4,7 @@ import { db } from './db';
 import { user } from './db/schema';
 
 /**
- * Accounts as admins manage them at Settings → Accounts. Read and written
+ * Accounts as admins manage them at Admin → Accounts. Read and written
  * straight from better-auth's `user` table: the admin plugin stores the role
  * there as plain text, and the page's own guard is the permission check (as
  * for unlock keys), so going through the plugin's endpoints would add nothing.

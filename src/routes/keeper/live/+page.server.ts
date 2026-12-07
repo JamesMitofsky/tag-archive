@@ -6,6 +6,6 @@ import type { PageServerLoad } from './$types';
 // The page has no actions, so guarding the load guards all of it.
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) throw redirect(303, '/keeper');
-	if (locals.user.role !== 'admin') throw redirect(303, '/keeper/settings');
+	if (locals.user.role !== 'admin') throw redirect(303, '/keeper');
 	return {};
 };

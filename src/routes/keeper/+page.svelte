@@ -10,6 +10,7 @@
 	import StackIcon from 'phosphor-svelte/lib/StackIcon';
 	import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon';
 	import GearSixIcon from 'phosphor-svelte/lib/GearSixIcon';
+	import SignOutIcon from 'phosphor-svelte/lib/SignOutIcon';
 	import CheckIcon from 'phosphor-svelte/lib/CheckIcon';
 	import ArrowClockwiseIcon from 'phosphor-svelte/lib/ArrowClockwiseIcon';
 	import HeadphonesIcon from 'phosphor-svelte/lib/HeadphonesIcon';
@@ -26,6 +27,9 @@
 
 	// Signed in at all: a keeper, or a listener (see #lib/roles), who gets no tools.
 	const signedIn = $derived(!!data.user || !!data.listener);
+	// Admin settings are the only settings, so everyone else signs out from the hub.
+	const isAdmin = $derived(data.user?.role === 'admin');
+	let signingOut = $state(false);
 
 	// Signed-out flow: which step the last action left us on.
 	const authStep = $derived(form && 'step' in form && form.step === 'otp' ? 'otp' : 'email');
@@ -269,15 +273,42 @@
 					</h1>
 				{/key}
 			</div>
-			{#if signedIn}
+			{#if isAdmin}
 				<a
 					href="/keeper/settings"
-					aria-label="Settings"
-					title="Settings"
+					aria-label="Admin"
+					title="Admin"
 					class="rounded-full border border-white/40 bg-white/25 p-2.5 text-gray-700 shadow-sm backdrop-blur-md transition hover:bg-white/40 hover:text-gray-900"
 				>
 					<GearSixIcon size={20} />
 				</a>
+			{:else if signedIn}
+				<form
+					method="POST"
+					action="?/signOut"
+					use:enhance={() => {
+						signingOut = true;
+						return async ({ update }) => {
+							await update();
+							signingOut = false;
+						};
+					}}
+				>
+					<button
+						type="submit"
+						disabled={signingOut}
+						aria-busy={signingOut}
+						aria-label="Sign out"
+						title="Sign out"
+						class="inline-flex rounded-full border border-white/40 bg-white/25 p-2.5 text-gray-700 shadow-sm backdrop-blur-md transition hover:bg-white/40 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
+					>
+						{#if signingOut}
+							<CircleNotchIcon size={20} class="shrink-0 animate-spin" />
+						{:else}
+							<SignOutIcon size={20} />
+						{/if}
+					</button>
+				</form>
 			{/if}
 		</header>
 

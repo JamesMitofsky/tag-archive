@@ -6,14 +6,14 @@
  * the role decides is how much of it, and what else the account may do:
  *
  *  - `listener`: only the artefacts an admin chose for the account (the
- *    `listener_artefact` table, chosen at Settings → Accounts), on its own page
+ *    `listener_artefact` table, chosen at Admin → Accounts), on its own page
  *    (/listening), and nothing else. Their pass is a listener's (`l`), which
  *    opens that page alone (see `passOpens` in #lib/access/gate); tapping the
  *    Cube still opens the whole site to them, as to anyone in the garden. They
  *    are not a keeper: hooks.server.ts never puts them on `locals.user`, so
  *    every keeper check in the app (the keeper area, keeper uploads, keeper
- *    submissions) already turns them away, and they reach only the keeper hub
- *    and their settings, to sign out.
+ *    submissions) already turns them away, and they reach only the keeper hub,
+ *    to sign out.
  *  - `contributor`: a keeper whose entries land as proposed additions.
  *  - `admin`: a keeper with full access, accounts included.
  *

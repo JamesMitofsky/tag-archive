@@ -9,7 +9,7 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals }) => {
 	// Admin-only review tool; bounce everyone else back to settings.
 	if (!locals.user) throw redirect(303, '/keeper');
-	if (locals.user.role !== 'admin') throw redirect(303, '/keeper/settings');
+	if (locals.user.role !== 'admin') throw redirect(303, '/keeper');
 
 	// Each event's feature image, so the reviewer sees what approving it would
 	// show. Pending sources included (vettedOnly false): the card says when the
