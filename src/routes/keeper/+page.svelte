@@ -13,6 +13,7 @@
 	import CheckIcon from 'phosphor-svelte/lib/CheckIcon';
 	import ArrowClockwiseIcon from 'phosphor-svelte/lib/ArrowClockwiseIcon';
 	import HeadphonesIcon from 'phosphor-svelte/lib/HeadphonesIcon';
+	import VinylRecordIcon from 'phosphor-svelte/lib/VinylRecordIcon';
 	import { LISTENER_PATH } from '#lib/access/paths.ts';
 	import { createEmailSuite, parseEmailForm } from '#lib/validation/auth.ts';
 	import { createValidator } from '#lib/validation/client.svelte.ts';
@@ -202,6 +203,12 @@
 			icon: ImagesIcon,
 			label: 'Images',
 			blurb: 'Photographs uploaded together, often from an event.'
+		},
+		{
+			href: '/keeper/albums',
+			icon: VinylRecordIcon,
+			label: 'Albums',
+			blurb: 'Recorded music, uploaded track by track.'
 		},
 		{
 			href: '/keeper/events',

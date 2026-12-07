@@ -53,6 +53,8 @@ describe('accessDecision (no pass)', () => {
 		'/contribute',
 		'/contribute/images',
 		'/meditation-walk',
+		'/albums',
+		'/albums/3',
 		'/demo'
 	])('sends a page view of %s to the locked page', (path) => {
 		expect(page(path)).toBe('redirect');
@@ -62,6 +64,7 @@ describe('accessDecision (no pass)', () => {
 	it.each([
 		'/api/dataset',
 		'/api/scans',
+		'/api/tracks/upload-url',
 		'/api/presencex',
 		'/artefacts/TAG-001.jpg',
 		'/audio/meditation-walk/01%20-%20INTRODUCTION.mp3'
@@ -646,7 +649,15 @@ describe('gateRequest (edge)', () => {
 
 		it('sends any other page view to their own page, not the locked one', async () => {
 			const token = await listener();
-			for (const path of ['/', '/events', '/images', '/contribute', '/meditation-walk']) {
+			for (const path of [
+				'/',
+				'/events',
+				'/images',
+				'/contribute',
+				'/meditation-walk',
+				'/albums',
+				'/albums/3'
+			]) {
 				const res = await gateRequest(request(path), () => token, SECRET);
 				expect(res?.status, path).toBe(303);
 				expect(res?.headers.get('location'), path).toBe(LISTENER_PATH);
@@ -659,7 +670,9 @@ describe('gateRequest (edge)', () => {
 			for (const path of [
 				'/api/dataset',
 				'/api/scans',
+				'/api/tracks/upload-url',
 				'/events/__data.json',
+				'/albums/__data.json',
 				'/artefacts/a.webp',
 				'/audio/meditation-walk/01.mp3'
 			]) {

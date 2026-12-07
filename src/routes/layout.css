@@ -85,6 +85,15 @@ img {
    toggle away. */
 @custom-variant dark (&:is(.dark *));
 
+/* The shadcn-svelte components animate with `data-open:` and `data-closed:`,
+   which Tailwind reads as `[data-open]` and `[data-closed]`. bits-ui marks its
+   dialogs and popovers with `data-state="open"` / `"closed"` instead, so on
+   their own those classes never match and nothing animates. These match either
+   form. bits-ui keeps closing content mounted until its exit animation ends, so
+   the close animates as well as the open. */
+@custom-variant data-open (&:where([data-state='open'], [data-open]:not([data-open='false'])));
+@custom-variant data-closed (&:where([data-state='closed'], [data-closed]:not([data-closed='false'])));
+
 /* shadcn-svelte theme tokens. Grayscale surface scale + a light-blue primary,
    authored as plain values (previously indirected through Skeleton's palette). */
 :root {
