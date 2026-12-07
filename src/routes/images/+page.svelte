@@ -70,6 +70,10 @@
 	}
 </script>
 
+<svelte:head>
+	<title>Images</title>
+</svelte:head>
+
 <CardCloud
 	load={loadImageSets}
 	filter={filterImageSets}

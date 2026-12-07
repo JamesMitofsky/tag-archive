@@ -272,7 +272,7 @@
 </script>
 
 <svelte:head>
-	<title>Live · Cloud Keeper · TAG Archive</title>
+	<title>Live</title>
 </svelte:head>
 
 <svelte:window onresize={schedule} />

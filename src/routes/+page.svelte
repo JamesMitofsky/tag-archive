@@ -7,6 +7,10 @@
 	import Drawing from '#lib/components/Drawing.svelte';
 </script>
 
+<svelte:head>
+	<title>Artefacts</title>
+</svelte:head>
+
 <CardCloud
 	load={loadArtefacts}
 	filter={filterArtefacts}

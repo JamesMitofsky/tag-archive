@@ -109,7 +109,7 @@
 </script>
 
 <svelte:head>
-	<title>Edit {data.artefact.artefact} · Cloud Keeper</title>
+	<title>Edit {data.artefact.artefact}</title>
 </svelte:head>
 
 <main class="relative min-h-dvh overflow-x-hidden px-4 py-8 sm:py-12">

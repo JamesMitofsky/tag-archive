@@ -2,6 +2,10 @@
 	let { data } = $props();
 </script>
 
+<svelte:head>
+	<title>Email previews</title>
+</svelte:head>
+
 <div class="mx-auto max-w-2xl p-6">
 	<h1 class="mb-1 text-xl font-semibold">Email previews</h1>
 	<p class="mb-6 text-sm text-gray-600">Dev-only. Rendered server-side.</p>

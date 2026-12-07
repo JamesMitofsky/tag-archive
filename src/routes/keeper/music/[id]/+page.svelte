@@ -31,7 +31,7 @@
 </script>
 
 <svelte:head>
-	<title>{album.title} · Cloud Keeper</title>
+	<title>{album.title}</title>
 </svelte:head>
 
 <main class="relative min-h-dvh overflow-x-hidden px-4 py-8 sm:py-12">
