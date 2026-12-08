@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { PublicAlbum } from '#lib/albums/types.ts';
-	import { listenerPaths } from '#lib/listening.ts';
 	import { filterAlbums } from '#lib/search.ts';
 	import AlbumCard from '#lib/components/AlbumCard.svelte';
 	import CardCloud from '#lib/components/CardCloud.svelte';
@@ -38,5 +37,5 @@
 {/snippet}
 
 {#snippet sheet(item: PublicAlbum, isOpen: boolean)}
-	<AlbumCard {item} {isOpen} href="{listenerPaths.music}/{item.id}" />
+	<AlbumCard {item} {isOpen} />
 {/snippet}

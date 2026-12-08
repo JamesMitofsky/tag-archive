@@ -32,5 +32,5 @@
 {/snippet}
 
 {#snippet sheet(item: PublicAlbum, isOpen: boolean)}
-	<AlbumCard {item} {isOpen} href="/music/{item.id}" />
+	<AlbumCard {item} {isOpen} />
 {/snippet}
