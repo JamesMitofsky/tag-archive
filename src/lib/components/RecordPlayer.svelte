@@ -1,7 +1,10 @@
 <!--
 	An album played in place, on its opened card, as a record on a turntable.
 	There is no play button. Tap the record to start and stop it; hold it and
-	turn it to nudge back and forth through the music. The brighter rings in the
+	turn it to nudge back and forth through the music. The music fades in as
+	the record spins up and out as it winds down: its loudness follows the
+	platter's speed (where the browser lets a page set volume; see
+	`Playback.canSetLevel`). The brighter rings in the
 	grooves are the gaps between tracks, spaced by their lengths as on an LP.
 
 	Playback itself (resuming, the lock screen, track lengths) is the same as the
@@ -79,32 +82,91 @@
 
 	// --- The platter -------------------------------------------------------------
 
-	/** 33⅓ revolutions a minute, in degrees a second. */
-	const SPEED = 200;
+	/** Top speed, in degrees a second: 20 revolutions a minute, slower than a
+	 *  real 33⅓, which looks frantic at this size. */
+	const SPEED = 120;
 	/** One turn of the record by hand, in seconds of music: what one revolution
-	 *  holds at 33⅓. */
-	const SECONDS_PER_TURN = 60 / (100 / 3);
+	 *  holds at full speed, so the music moves as fast as the grooves seem to. */
+	const SECONDS_PER_TURN = 360 / SPEED;
+	/** How fast the platter closes on its target speed, per second: a motor
+	 *  that spins up briskly, and a heavy disc that coasts down. */
+	const SPIN_UP = 3;
+	const WIND_DOWN = 1.4;
+	/** Quiet enough, while winding down, to stop the audio without a click. */
+	const SILENT = 0.005;
 
 	let angle = $state(0);
 	let velocity = 0;
+	/** Asked to stop: the music keeps playing, fading, while the record winds
+	 *  down, and only pauses once it is silent. */
+	let stopping = $state(false);
 
-	// The platter spins up like a motor and coasts down like a heavy disc,
-	// rather than starting and stopping dead.
+	/** Loudness for a platter speed. Squared, because the ear hears gain on a
+	 *  roughly logarithmic scale: a linear ramp would seem to jump to full
+	 *  almost at once and hang near silence at the end. */
+	const levelFor = (v: number) => (v / SPEED) ** 2;
+
+	/** Tap, Space, Enter: wind down if playing, else start (or catch a record
+	 *  that is winding down and bring it back up). */
+	function toggle() {
+		if (!playback.paused && !stopping) {
+			// Without a settable volume a fade would be the music playing on at full
+			// while the record slows, then cutting: stop it now instead.
+			if (playback.canSetLevel) stopping = true;
+			else playback.pause();
+			return;
+		}
+		stopping = false;
+		if (playback.paused) {
+			// Start from the level the platter is at, so a record still coasting picks
+			// up where it is rather than at full.
+			playback.setLevel(levelFor(velocity));
+			playback.play();
+		}
+	}
+
+	// The platter spins up like a motor and coasts down like a heavy disc, and
+	// the music's loudness rides on it.
 	$effect(() => {
 		let frame = 0;
 		let last = performance.now();
 		const tick = (now: number) => {
 			const dt = Math.min(0.05, (now - last) / 1000);
 			last = now;
-			const target = !playback.paused && !held ? SPEED : 0;
-			const rate = target > velocity ? 4 : 1.6;
+			const target = !playback.paused && !stopping && !held ? SPEED : 0;
+			const rate = target > velocity ? SPIN_UP : WIND_DOWN;
 			velocity += (target - velocity) * (1 - Math.exp(-dt * rate));
 			if (Math.abs(target - velocity) < 0.5) velocity = target;
 			if (!held && velocity !== 0) angle = (angle + velocity * dt) % 360;
+			// Also while paused: whatever starts it next (the lock screen, a track
+			// in the list) then starts at the platter's level and fades in from there.
+			const level = levelFor(velocity);
+			playback.setLevel(level);
+			if (stopping && level < SILENT) {
+				stopping = false;
+				playback.pause();
+			}
 			frame = requestAnimationFrame(tick);
 		};
 		frame = requestAnimationFrame(tick);
-		return () => cancelAnimationFrame(frame);
+
+		// A hidden tab gets no animation frames, so a fade would freeze where it
+		// is: finish it at once instead.
+		const onVisibility = () => {
+			if (!document.hidden) return;
+			if (stopping) {
+				stopping = false;
+				playback.pause();
+			} else if (!playback.paused) {
+				velocity = SPEED;
+				playback.setLevel(1);
+			}
+		};
+		document.addEventListener('visibilitychange', onVisibility);
+		return () => {
+			cancelAnimationFrame(frame);
+			document.removeEventListener('visibilitychange', onVisibility);
+		};
 	});
 
 	// --- Pointer handling ----------------------------------------------------------
@@ -143,7 +205,9 @@
 		// Whether a click follows a press that turned the record varies by
 		// browser, so a stale flag must not swallow the next real tap.
 		suppressClick = false;
-		wasPlaying = !playback.paused;
+		// A record caught while winding down was on its way to stopping.
+		wasPlaying = !playback.paused && !stopping;
+		stopping = false;
 	}
 
 	function onRecordMove(e: PointerEvent) {
@@ -179,7 +243,7 @@
 			suppressClick = false;
 			return;
 		}
-		playback.toggle();
+		toggle();
 	}
 
 	// --- What it says underneath ---------------------------------------------------
@@ -210,7 +274,7 @@
 		if (target.closest('button, input, textarea, select, a, [contenteditable], [role="button"]')) {
 			return;
 		}
-		if (e.key === ' ' || e.key === 'k') playback.toggle();
+		if (e.key === ' ' || e.key === 'k') toggle();
 		else if (e.key === 'ArrowLeft' || e.key === 'j') playback.skip(-SKIP_SECONDS);
 		else if (e.key === 'ArrowRight' || e.key === 'l') playback.skip(SKIP_SECONDS);
 		else return;
@@ -220,7 +284,7 @@
 	function onRecordKey(e: KeyboardEvent) {
 		if (e.key !== 'Enter' && e.key !== ' ') return;
 		e.preventDefault();
-		playback.toggle();
+		toggle();
 	}
 
 	onMount(() => playback.start());
@@ -270,7 +334,7 @@
 			<g
 				role="button"
 				tabindex="0"
-				aria-label={playback.paused ? 'Play' : 'Pause'}
+				aria-label={playback.paused || stopping ? 'Play' : 'Pause'}
 				class="record outline-none"
 				class:grabbing={scratching}
 				onpointerdown={onRecordDown}

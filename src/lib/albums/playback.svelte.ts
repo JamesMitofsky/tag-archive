@@ -54,6 +54,16 @@ export class Playback {
 
 	readonly track = $derived.by(() => this.tracks[this.index]);
 
+	/**
+	 * Whether `setLevel` is heard. iOS keeps a page's audio at the device's own
+	 * volume: `volume` is read-only there and always reads 1. Routing the
+	 * element through Web Audio would get round that, but iOS suspends Web Audio
+	 * when the screen locks (so the music would stop with it), and it would need
+	 * CORS on every host a track is served from. So where it can't be set, it
+	 * isn't faked.
+	 */
+	canSetLevel = $state(false);
+
 	#options: PlaybackOptions;
 	#audio: HTMLAudioElement | null = null;
 	// Restored position to apply once the restored track's metadata is in.
@@ -75,6 +85,9 @@ export class Playback {
 		const audio = new Audio();
 		audio.preload = 'metadata';
 		this.#audio = audio;
+		audio.volume = 0.5;
+		this.canSetLevel = audio.volume === 0.5;
+		audio.volume = 1;
 
 		const sync = () => {
 			this.currentTime = audio.currentTime;
@@ -141,6 +154,15 @@ export class Playback {
 
 	pause() {
 		this.#audio?.pause();
+	}
+
+	/** Set how loud it plays, 0–1, where the browser allows (see `canSetLevel`). */
+	setLevel(level: number) {
+		const audio = this.#audio;
+		if (!audio || !this.canSetLevel) return;
+		const v = Math.min(1, Math.max(0, level));
+		// Skip a no-op write: callers may set it on every animation frame.
+		if (Math.abs(audio.volume - v) > 0.001) audio.volume = v;
 	}
 
 	toggle() {
