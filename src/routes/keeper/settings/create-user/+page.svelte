@@ -76,7 +76,7 @@
 						href="/keeper/settings"
 						class="rounded-sm border border-gray-300 px-4 py-2 text-sm text-gray-800 transition hover:bg-gray-50"
 					>
-						Back to settings
+						Back to admin
 					</a>
 				</div>
 			{:else}

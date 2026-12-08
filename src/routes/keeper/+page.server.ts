@@ -1,4 +1,4 @@
-import { fail } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { APIError } from 'better-auth';
 import { auth } from '#lib/server/auth.ts';
 import {
@@ -19,6 +19,8 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	// The keeper page is the sign-in gateway + hub; the archive lists live on the
 	// artefacts/events/series sub-routes.
+	// Settings holds only admin tools, so only an admin gets the cog to it; every
+	// other signed-in account gets a sign-out button in its place (?/signOut).
 	// A listener (see #lib/roles) is signed in but no keeper: the hub lists what
 	// an admin gave them instead of the keeper tools, so it is drawn for one
 	// account and no cache may keep it (as listenerPage sets for /listening).
@@ -120,5 +122,10 @@ export const actions: Actions = {
 		}
 
 		return { step: 'signed-in' as const };
+	},
+
+	signOut: async ({ request }) => {
+		await auth.api.signOut({ headers: request.headers });
+		throw redirect(303, '/keeper');
 	}
 };

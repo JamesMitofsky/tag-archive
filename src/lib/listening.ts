@@ -53,7 +53,7 @@ export function listenerNavLinks(access: ListenerAccess): NavLink[] {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * What an account was given, in words, as Settings → Accounts lists it:
+ * What an account was given, in words, as Admin → Accounts lists it:
  * "3 artefacts, 1 album and the meditation walk". Empty when nothing was.
  */
 export function describeAccess(access: ListenerAccess): string {

@@ -15,7 +15,7 @@ import { auth } from '#lib/server/auth.ts';
 import { isKeeperRole } from '#lib/roles.ts';
 import { issuePass, readPass, sessionPass } from '#lib/server/access.ts';
 import { issueDraft } from '#lib/server/drafts.ts';
-import { anonymousKeeperAccess, listenerKeeperAccess } from '#lib/server/keeperGuard.ts';
+import { anonymousKeeperAccess } from '#lib/server/keeperGuard.ts';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
 
 const handleBetterAuth: Handle = async ({ event, resolve }) => {
@@ -113,7 +113,8 @@ const guardAccess: Handle = async ({ event, resolve }) => {
 };
 
 // The keeper sign-in gate (see #lib/server/keeperGuard): anonymous requests into
-// /keeper/* never reach route code, and a listener's reach only their settings.
+// /keeper/* never reach route code, and neither do a listener's: a listener is
+// no keeper, so they reach only the hub, where they sign out.
 const guardKeeper: Handle = async ({ event, resolve }) => {
 	if (event.locals.user) return resolve(event);
 
@@ -124,16 +125,13 @@ const guardKeeper: Handle = async ({ event, resolve }) => {
 		accept: event.request.headers.get('accept'),
 		isEnhancedAction: event.request.headers.get('x-sveltekit-action') === 'true'
 	};
-	if (event.locals.listener) {
-		const access = listenerKeeperAccess(request);
-		if (access === 'redirect') throw redirect(303, '/keeper');
-		if (access === 'refuse') throw error(403, 'Listeners can’t use the keeper tools');
-		return resolve(event);
-	}
-
 	const access = anonymousKeeperAccess(request);
 	if (access === 'redirect') throw redirect(303, '/keeper');
-	if (access === 'refuse') throw error(401, 'Sign in to continue');
+	// A listener is signed in but may not, so they get a 403 rather than a 401.
+	if (access === 'refuse') {
+		if (event.locals.listener) throw error(403, 'Listeners can’t use the keeper tools');
+		throw error(401, 'Sign in to continue');
+	}
 	return resolve(event);
 };
 
