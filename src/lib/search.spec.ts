@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import type { EventItem } from '#lib/events.ts';
 import type { PublicImage, PublicImageSet } from '#lib/images/types.ts';
 import type { PublicAlbum } from '#lib/albums/types.ts';
-import { filterAlbums, filterAndSortEvents, filterImageSets } from './search';
+import type { FloatingDocument } from '#lib/floatingDocuments.ts';
+import { filterAlbums, filterAndSortEvents, filterDocuments, filterImageSets } from './search';
 
 function photo(id: number): PublicImage {
 	return {
@@ -191,5 +192,39 @@ describe('filterAlbums', () => {
 	it('finds an album by its date as stored and as read', () => {
 		expect(found('2024-06')).toEqual([1]);
 		expect(found('june 2024')).toEqual([1]);
+	});
+});
+
+describe('filterDocuments', () => {
+	const reading: FloatingDocument = {
+		id: 1,
+		title: 'Reading list',
+		entries: [
+			{ kind: 'link', href: 'https://example.test/garden-notes', label: 'Notes from the garden' },
+			{ kind: 'image', src: '/a.webp', alt: 'A map of the alley' }
+		]
+	};
+	const photos: FloatingDocument = {
+		id: 2,
+		title: 'Photographs',
+		entries: [{ kind: 'image', src: '/b.webp', alt: 'Lanterns at dusk' }]
+	};
+	const rows = [reading, photos];
+	const found = (q: string) => filterDocuments(rows, q).map((row) => row.id);
+
+	it('finds nothing for a blank query', () => {
+		expect(found('  ')).toEqual([]);
+	});
+
+	it("finds a document by its title, a link's words or address, or an image's alt text", () => {
+		expect(found('reading')).toEqual([1]);
+		expect(found('notes')).toEqual([1]);
+		expect(found('garden-notes')).toEqual([1]);
+		expect(found('lanterns')).toEqual([2]);
+	});
+
+	it('wants every word to match somewhere, as artefact search does', () => {
+		expect(found('map garden')).toEqual([1]);
+		expect(found('map lanterns')).toEqual([]);
 	});
 });

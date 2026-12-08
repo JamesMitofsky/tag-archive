@@ -8,6 +8,7 @@ import type { ArtefactWithEvent } from '#lib/server/db/schema.ts';
 import type { EventItem } from '#lib/events.ts';
 import type { PublicImageSet } from '#lib/images/types.ts';
 import type { PublicAlbum } from '#lib/albums/types.ts';
+import type { FloatingDocument } from '#lib/floatingDocuments.ts';
 import { imageSetLabel } from '#lib/images/label.ts';
 import { formatPartialDate, startOfPartialDate } from '#lib/partialDate.ts';
 
@@ -91,6 +92,24 @@ export function filterAlbums(rows: PublicAlbum[], q: string): PublicAlbum[] {
 			row.date,
 			row.date && formatPartialDate(row.date),
 			...row.tracks.map((t) => t.title)
+		]);
+		return tokens.every((token) => fields.some((field) => field.includes(token)));
+	});
+}
+
+/**
+ * The floating documents (#lib/floatingDocuments): tokenized AND, like
+ * artefacts, across the title and everything on the page a reader could
+ * recognize it by: each link's words and address, and each image's alt text.
+ */
+export function filterDocuments(rows: FloatingDocument[], q: string): FloatingDocument[] {
+	const tokens = tokenize(q);
+	if (tokens.length === 0) return [];
+
+	return rows.filter((row) => {
+		const fields = haystack([
+			row.title,
+			...row.entries.flatMap((e) => (e.kind === 'link' ? [e.label, e.href] : [e.alt]))
 		]);
 		return tokens.every((token) => fields.some((field) => field.includes(token)));
 	});
