@@ -1,11 +1,12 @@
 <!--
 	An album played in place, on its opened card, as a record on a turntable.
 	There is no play button. Tap the record to start and stop it; hold it and
-	turn it to nudge back and forth through the music. The music fades in as
-	the record spins up and out as it winds down: its loudness follows the
-	platter's speed (where the browser lets a page set volume; see
-	`Playback.canSetLevel`). The brighter rings in the
-	grooves are the gaps between tracks, spaced by their lengths as on an LP.
+	turn it to nudge back and forth through the music. The music rides on the
+	platter: as the record spins up it speeds up from a low growl to pitch and
+	fades in, and as it winds down it sags and fades out (the fade only where
+	the browser lets a page set volume; see `Playback.canSetLevel`). The
+	brighter rings in the grooves are the gaps between tracks, spaced by their
+	lengths as on an LP.
 
 	Playback itself (resuming, the lock screen, track lengths) is the same as the
 	full player's, from #lib/albums/playback, and remembers its place under the
@@ -18,7 +19,7 @@
 	import { onMount, untrack } from 'svelte';
 	import type { PublicAlbum } from '#lib/albums/types.ts';
 	import { formatClock } from '#lib/albums/format.ts';
-	import { Playback, SKIP_SECONDS } from '#lib/albums/playback.svelte.ts';
+	import { MIN_SPEED, Playback, SKIP_SECONDS } from '#lib/albums/playback.svelte.ts';
 	import Equalizer from '#lib/components/Equalizer.svelte';
 
 	let { album }: { album: PublicAlbum } = $props();
@@ -92,41 +93,42 @@
 	 *  that spins up briskly, and a heavy disc that coasts down. */
 	const SPIN_UP = 3;
 	const WIND_DOWN = 1.4;
-	/** Quiet enough, while winding down, to stop the audio without a click. */
-	const SILENT = 0.005;
 
 	let angle = $state(0);
 	let velocity = 0;
-	/** Asked to stop: the music keeps playing, fading, while the record winds
-	 *  down, and only pauses once it is silent. */
+	/** Asked to stop: the music keeps playing, slowing and fading, while the
+	 *  record winds down, and pauses once it reaches its slowest. */
 	let stopping = $state(false);
 
-	/** Loudness for a platter speed. Squared, because the ear hears gain on a
-	 *  roughly logarithmic scale: a linear ramp would seem to jump to full
-	 *  almost at once and hang near silence at the end. */
-	const levelFor = (v: number) => (v / SPEED) ** 2;
+	/** The music's speed for the platter's, as a fraction of normal. */
+	const speedFor = (v: number) => v / SPEED;
+
+	/** Loudness for a platter speed: silent at the slowest the music can play,
+	 *  so the fade and the slowdown end together, and full at full speed.
+	 *  Squared, because the ear hears gain on a roughly logarithmic scale: a
+	 *  linear ramp would seem to jump to full almost at once and hang near
+	 *  silence at the end. */
+	const levelFor = (v: number) => Math.max(0, (speedFor(v) - MIN_SPEED) / (1 - MIN_SPEED)) ** 2;
 
 	/** Tap, Space, Enter: wind down if playing, else start (or catch a record
 	 *  that is winding down and bring it back up). */
 	function toggle() {
 		if (!playback.paused && !stopping) {
-			// Without a settable volume a fade would be the music playing on at full
-			// while the record slows, then cutting: stop it now instead.
-			if (playback.canSetLevel) stopping = true;
-			else playback.pause();
+			stopping = true;
 			return;
 		}
 		stopping = false;
 		if (playback.paused) {
-			// Start from the level the platter is at, so a record still coasting picks
-			// up where it is rather than at full.
+			// Start from where the platter is, so a record still coasting picks up
+			// from there rather than at full.
 			playback.setLevel(levelFor(velocity));
+			playback.setSpeed(speedFor(velocity));
 			playback.play();
 		}
 	}
 
 	// The platter spins up like a motor and coasts down like a heavy disc, and
-	// the music's loudness rides on it.
+	// the music's speed and loudness ride on it.
 	$effect(() => {
 		let frame = 0;
 		let last = performance.now();
@@ -139,10 +141,10 @@
 			if (Math.abs(target - velocity) < 0.5) velocity = target;
 			if (!held && velocity !== 0) angle = (angle + velocity * dt) % 360;
 			// Also while paused: whatever starts it next (the lock screen, a track
-			// in the list) then starts at the platter's level and fades in from there.
-			const level = levelFor(velocity);
-			playback.setLevel(level);
-			if (stopping && level < SILENT) {
+			// in the list) then starts where the platter is and comes up from there.
+			playback.setLevel(levelFor(velocity));
+			playback.setSpeed(speedFor(velocity));
+			if (stopping && speedFor(velocity) <= MIN_SPEED) {
 				stopping = false;
 				playback.pause();
 			}
@@ -150,8 +152,8 @@
 		};
 		frame = requestAnimationFrame(tick);
 
-		// A hidden tab gets no animation frames, so a fade would freeze where it
-		// is: finish it at once instead.
+		// A hidden tab gets no animation frames, so a spin-up or wind-down would
+		// freeze where it is: finish it at once instead.
 		const onVisibility = () => {
 			if (!document.hidden) return;
 			if (stopping) {
@@ -160,6 +162,7 @@
 			} else if (!playback.paused) {
 				velocity = SPEED;
 				playback.setLevel(1);
+				playback.setSpeed(1);
 			}
 		};
 		document.addEventListener('visibilitychange', onVisibility);
