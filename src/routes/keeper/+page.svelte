@@ -15,7 +15,8 @@
 	import ArrowClockwiseIcon from 'phosphor-svelte/lib/ArrowClockwiseIcon';
 	import HeadphonesIcon from 'phosphor-svelte/lib/HeadphonesIcon';
 	import VinylRecordIcon from 'phosphor-svelte/lib/VinylRecordIcon';
-	import { LISTENER_PATH } from '#lib/access/paths.ts';
+	import { listenerPaths } from '#lib/listening.ts';
+	import { formatDate } from '#lib/formatDate.ts';
 	import { createEmailSuite, parseEmailForm } from '#lib/validation/auth.ts';
 	import { createValidator } from '#lib/validation/client.svelte.ts';
 	import FieldError from '#lib/components/FieldError.svelte';
@@ -36,9 +37,16 @@
 	const authError = $derived(form && 'error' in form ? form.error : undefined);
 	const authEmail = $derived(form && 'email' in form ? form.email : '');
 	// The page's title follows where the visitor is: signed out it asks, on the
-	// code step it says what to do next, and signed in it names the hub.
+	// code step it says what to do next, and signed in it names the hub: a
+	// listener's is Far Away Friend, a keeper's Cloud Keeper.
 	const pageTitle = $derived(
-		signedIn ? 'Cloud Keeper' : authStep === 'otp' ? 'Check your email' : 'Are you a Cloud Keeper?'
+		data.listener
+			? 'Far Away Friend'
+			: signedIn
+				? 'Cloud Keeper'
+				: authStep === 'otp'
+					? 'Check your email'
+					: 'Are you a Cloud Keeper?'
 	);
 	const errors = $derived(
 		form && 'errors' in form && form.errors ? (form.errors as Record<string, string[]>) : {}
@@ -229,8 +237,24 @@
 	];
 </script>
 
+{#snippet givenRow(href: string, Icon: typeof ArchiveIcon, title: string, detail: string | null)}
+	<a
+		{href}
+		class="flex items-center gap-3 rounded-lg border border-white/40 bg-white/25 p-4 text-gray-800 shadow-sm backdrop-blur-md transition hover:bg-white/40"
+	>
+		<Icon size={24} class="shrink-0 text-gray-700" />
+		<span class="min-w-0 flex-1">
+			<span class="block font-medium text-gray-900">{title}</span>
+			{#if detail}
+				<span class="block text-sm text-gray-600">{detail}</span>
+			{/if}
+		</span>
+		<CaretRightIcon size={18} class="shrink-0 text-gray-400" />
+	</a>
+{/snippet}
+
 <svelte:head>
-	<title>Cloud Keeper</title>
+	<title>{data.listener ? 'Far Away Friend' : 'Cloud Keeper'}</title>
 	<!-- Open to everyone (see #lib/access/gate) but deliberately unlinked. -->
 	<meta name="robots" content="noindex" />
 </svelte:head>
@@ -535,23 +559,70 @@
 							{/if}
 						</section>
 					{:else if data.listener}
-						<!-- A listener has no keeper tools; their account opens their own page. -->
-						<nav class="mt-6 space-y-3">
-							<a
-								href={LISTENER_PATH}
-								class="flex items-center gap-3 rounded-lg border border-white/40 bg-white/25 p-4 text-gray-800 shadow-sm backdrop-blur-md transition hover:bg-white/40"
-							>
-								<HeadphonesIcon size={24} class="shrink-0 text-gray-700" />
-								<span class="min-w-0 flex-1">
-									<span class="block font-medium text-gray-900">Your archive</span>
-									<span class="block text-sm text-gray-600">
-										You’re signed in as a listener, so what was chosen for you opens wherever you
-										are.
-									</span>
-								</span>
-								<CaretRightIcon size={18} class="shrink-0 text-gray-400" />
-							</a>
-						</nav>
+						<!-- A listener has no keeper tools: the hub lists what was chosen for
+						     them, each row opening it on their own pages (#lib/listening). -->
+						{@const given = data.listener.given}
+						{#if given.artefacts.length === 0 && given.albums.length === 0 && !given.walk}
+							<p class="mt-6 text-gray-700">
+								Nothing has been chosen for you yet. When something is, you’ll find it here.
+							</p>
+						{:else}
+							<div class="mt-6 space-y-8">
+								{#if given.artefacts.length > 0}
+									<section>
+										<h2 class="mb-3 text-sm font-medium tracking-wide text-gray-700 uppercase">
+											Artefacts
+										</h2>
+										<ul class="space-y-3">
+											{#each given.artefacts as item (item.id)}
+												<li>
+													{@render givenRow(
+														listenerPaths.artefacts,
+														ArchiveIcon,
+														item.title,
+														item.date ? formatDate(item.date) : null
+													)}
+												</li>
+											{/each}
+										</ul>
+									</section>
+								{/if}
+								{#if given.albums.length > 0}
+									<section>
+										<h2 class="mb-3 text-sm font-medium tracking-wide text-gray-700 uppercase">
+											Music
+										</h2>
+										<ul class="space-y-3">
+											{#each given.albums as item (item.id)}
+												<li>
+													{@render givenRow(
+														`${listenerPaths.music}/${item.id}`,
+														VinylRecordIcon,
+														item.title,
+														[item.artist, item.date && formatDate(item.date)]
+															.filter(Boolean)
+															.join(' · ') || null
+													)}
+												</li>
+											{/each}
+										</ul>
+									</section>
+								{/if}
+								{#if given.walk}
+									<section>
+										<h2 class="mb-3 text-sm font-medium tracking-wide text-gray-700 uppercase">
+											Meditation walk
+										</h2>
+										{@render givenRow(
+											listenerPaths.walk,
+											HeadphonesIcon,
+											'The garden meditation walk',
+											null
+										)}
+									</section>
+								{/if}
+							</div>
+						{/if}
 					{:else}
 						<!-- Hub: the archive views live on their own sub-routes. -->
 						<nav class="mt-6 space-y-3">
