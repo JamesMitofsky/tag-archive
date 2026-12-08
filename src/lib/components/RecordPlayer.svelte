@@ -396,17 +396,6 @@
 							{album.artist.length > 22 ? `${album.artist.slice(0, 21)}…` : album.artist}
 						</text>
 					{/if}
-					<text
-						class="label-text"
-						x={CX}
-						y={CY + 10}
-						text-anchor="middle"
-						fill="oklch(35% 0.05 {hue})"
-						font-size="1.6"
-						letter-spacing="0.2"
-					>
-						33⅓
-					</text>
 				</g>
 				<circle cx={CX} cy={CY} r={R} fill="url(#sheen-{album.id})" pointer-events="none" />
 				<circle cx={CX} cy={CY} r="1.1" fill="white" />
