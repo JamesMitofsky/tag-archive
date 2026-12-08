@@ -3,8 +3,9 @@
 	There is no play button. Tap the record to start and stop it; hold it and
 	turn it to nudge back and forth through the music. The music rides on the
 	platter: as the record spins up it speeds up from a low growl to pitch and
-	fades in, and as it winds down it sags and fades out (the fade only where
-	the browser lets a page set volume; see `Playback.canSetLevel`). The
+	fades in, and as it winds down it sags and fades out. On iOS, which allows
+	neither smoothly (see `Playback.canSetLevel`), the record still spins up and
+	down but the music simply starts and stops. The
 	brighter rings in the grooves are the gaps between tracks, spaced by their
 	lengths as on an LP.
 
@@ -114,7 +115,10 @@
 	 *  that is winding down and bring it back up). */
 	function toggle() {
 		if (!playback.paused && !stopping) {
-			stopping = true;
+			// With neither a fade nor a slowdown to hear, winding down would be the
+			// music playing on unchanged and then cutting: stop it now instead.
+			if (playback.canSetSpeed) stopping = true;
+			else playback.pause();
 			return;
 		}
 		stopping = false;

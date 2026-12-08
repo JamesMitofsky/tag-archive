@@ -71,6 +71,15 @@ export class Playback {
 	 */
 	canSetLevel = $state(false);
 
+	/**
+	 * Whether `setSpeed` is used. Off wherever `canSetLevel` is, which is to say
+	 * on iOS: there a rate changed every frame made the spin-up lag, and without
+	 * a fade to go with it the bend is the music lurching rather than winding.
+	 * Reading the volume back is the test because it is the one known way that
+	 * WebKit on iOS and iPadOS tells itself apart (an iPad reports itself as a Mac).
+	 */
+	canSetSpeed = $state(false);
+
 	#options: PlaybackOptions;
 	#audio: HTMLAudioElement | null = null;
 	// Restored position to apply once the restored track's metadata is in.
@@ -95,10 +104,13 @@ export class Playback {
 		audio.volume = 0.5;
 		this.canSetLevel = audio.volume === 0.5;
 		audio.volume = 1;
-		// A change of speed changes the pitch with it, as a record's does, rather
-		// than being time-stretched to keep the key. Nothing else changes the speed.
-		audio.preservesPitch = false;
-		(audio as HTMLAudioElement & { webkitPreservesPitch?: boolean }).webkitPreservesPitch = false;
+		this.canSetSpeed = this.canSetLevel;
+		if (this.canSetSpeed) {
+			// A change of speed changes the pitch with it, as a record's does, rather
+			// than being time-stretched to keep the key. Nothing else changes the speed.
+			audio.preservesPitch = false;
+			(audio as HTMLAudioElement & { webkitPreservesPitch?: boolean }).webkitPreservesPitch = false;
+		}
 
 		const sync = () => {
 			this.currentTime = audio.currentTime;
@@ -177,10 +189,10 @@ export class Playback {
 	}
 
 	/** Play at a fraction of normal speed, from `MIN_SPEED` up to 1; pitch moves
-	 *  with it. */
+	 *  with it. Does nothing where `canSetSpeed` is off. */
 	setSpeed(speed: number) {
 		const audio = this.#audio;
-		if (!audio) return;
+		if (!audio || !this.canSetSpeed) return;
 		const rate = Math.min(1, Math.max(MIN_SPEED, speed));
 		if (Math.abs(audio.playbackRate - rate) < 0.002) return;
 		try {
