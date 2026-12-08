@@ -5,7 +5,7 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals }) => {
 	// The review queue is an admin tool — bounce everyone else back to settings.
 	if (!locals.user) throw redirect(303, '/keeper');
-	if (locals.user.role !== 'admin') throw redirect(303, '/keeper/settings');
+	if (locals.user.role !== 'admin') throw redirect(303, '/keeper');
 
 	const pending = await countPendingReview();
 

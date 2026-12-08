@@ -85,7 +85,7 @@ describe('load', () => {
 	it('is for admins only', async () => {
 		for (const [caller, location] of [
 			[null, '/keeper'],
-			[KEEPER, '/keeper/settings']
+			[KEEPER, '/keeper']
 		] as const) {
 			const thrown = await Promise.resolve(
 				load({ locals: caller ? { user: caller } : {} } as never)

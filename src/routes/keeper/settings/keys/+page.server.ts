@@ -18,7 +18,7 @@ import type { Actions, PageServerLoad } from './$types';
 function requireAdmin(locals: App.Locals): void {
 	// Re-checked on every action as well as the load: load guards don't protect POSTs.
 	if (!locals.user) throw redirect(303, '/keeper');
-	if (locals.user.role !== 'admin') throw redirect(303, '/keeper/settings');
+	if (locals.user.role !== 'admin') throw redirect(303, '/keeper');
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {

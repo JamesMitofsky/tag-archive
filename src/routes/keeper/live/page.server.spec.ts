@@ -22,7 +22,7 @@ describe('/keeper/live', () => {
 		const thrown = await visit({ role: 'contributor' });
 		expect(isRedirect(thrown) && thrown).toMatchObject({
 			status: 303,
-			location: '/keeper/settings'
+			location: '/keeper'
 		});
 	});
 

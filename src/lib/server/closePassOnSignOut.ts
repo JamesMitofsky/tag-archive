@@ -16,8 +16,8 @@ import { passCookieAttributes } from '#lib/server/access.ts';
  * visitor who has done nothing yet would stand. Tapping again reopens it.
  *
  * It lives in better-auth's hook pipeline, like ./otpResendCooldown, because
- * better-auth runs these hooks for `auth.api.signOut` (the settings page's
- * action) and for its public `POST /api/auth/sign-out` alike. The expiry goes
+ * better-auth runs these hooks for `auth.api.signOut` (the hub's and the
+ * admin page's sign-out actions) and for its public `POST /api/auth/sign-out` alike. The expiry goes
  * on better-auth's own response headers, as its multi-session plugin expires
  * its cookies: the HTTP endpoint sends them as they are, and for a server call
  * the sveltekitCookies plugin, which runs after this one, copies them onto

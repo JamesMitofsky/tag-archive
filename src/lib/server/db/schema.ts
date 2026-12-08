@@ -532,7 +532,7 @@ export const remoteKey = sqliteTable(
 
 /**
  * The artefacts a listener's account may view (see #lib/roles): one row per
- * account and artefact, chosen by an admin at Settings → Accounts. A listener
+ * account and artefact, chosen by an admin at Admin → Accounts. A listener
  * who never tapped the Cube sees these and nothing else, on /listening; a row
  * whose artefact is still a proposed addition stays hidden there until vetted.
  * Rows outlive a change of role, so an account made a listener again finds its
@@ -557,7 +557,7 @@ export const listenerArtefact = sqliteTable(
 
 /**
  * The albums a listener's account may hear, one row per account and album,
- * chosen beside its artefacts at Settings → Accounts (see `listenerArtefact`,
+ * chosen beside its artefacts at Admin → Accounts (see `listenerArtefact`,
  * whose rules these follow: a row for an album still awaiting review stays
  * hidden until vetted, and rows go with the account or the album).
  */

@@ -38,7 +38,7 @@ beforeEach(() => {
 
 const data = { roles: ['contributor', 'listener', 'admin'] } as unknown as Props['data'];
 
-/** A client-side navigation to settings, as the "Back to settings" link makes. */
+/** A client-side navigation to settings, as the "Back to admin" link makes. */
 function leave() {
 	const cancel = vi.fn();
 	app.beforeNavigate!({
