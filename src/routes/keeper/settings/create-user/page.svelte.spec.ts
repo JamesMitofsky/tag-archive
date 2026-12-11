@@ -38,13 +38,17 @@ beforeEach(() => {
 
 const data = { roles: ['contributor', 'listener', 'admin'] } as unknown as Props['data'];
 
-/** A client-side navigation to settings, as the "Back to admin" link makes. */
+/** A client-side navigation to accounts, as the "Back to accounts" link makes. */
 function leave() {
 	const cancel = vi.fn();
 	app.beforeNavigate!({
 		shallow: false,
 		willUnload: false,
-		to: { url: new URL('http://localhost/keeper/settings'), params: {}, route: { id: null } },
+		to: {
+			url: new URL('http://localhost/keeper/settings/accounts'),
+			params: {},
+			route: { id: null }
+		},
 		cancel
 	} as unknown as BeforeNavigate);
 	return cancel;
