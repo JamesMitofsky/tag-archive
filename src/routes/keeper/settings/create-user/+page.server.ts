@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { APIError } from 'better-auth';
 import { auth } from '#lib/server/auth.ts';
-import { KEEPER_PATH } from '#lib/access/paths.ts';
+import { signInDoorFor } from '#lib/signInDoors.ts';
 import { ASSIGNABLE_ROLES, createNewUserSuite, parseCreateUserForm } from '#lib/validation/auth.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -51,13 +51,15 @@ export const actions: Actions = {
 		// fires the account-created email via the magicLink plugin's sendMagicLink
 		// callback. Non-fatal: the account already exists, so a send failure must
 		// not turn a success into an error. callbackURL/errorCallbackURL both point
-		// at /keeper so an expired link simply lands them on the sign-in page. The
-		// page is open without an access pass (#lib/access/gate), which a new
-		// keeper doesn't hold yet; on success their fresh session mints one there
+		// at the account's own sign-in page (/keeper, or /gazer for a gazer, see
+		// #lib/signInDoors) so an expired link simply lands them there. Both pages
+		// are open without an access pass (#lib/access/gate), which a new account
+		// doesn't hold yet; on success their fresh session mints one there
 		// (hooks.server.ts).
+		const door = signInDoorFor(role).path;
 		try {
 			await auth.api.signInMagicLink({
-				body: { email, callbackURL: KEEPER_PATH, errorCallbackURL: KEEPER_PATH },
+				body: { email, callbackURL: door, errorCallbackURL: door },
 				headers: request.headers
 			});
 		} catch (e) {

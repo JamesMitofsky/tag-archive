@@ -8,7 +8,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.album.title} · Listening · TAG Archive</title>
+	<title>{data.album.title} · Gazing · TAG Archive</title>
 </svelte:head>
 
 <main

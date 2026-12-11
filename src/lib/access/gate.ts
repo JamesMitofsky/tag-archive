@@ -25,6 +25,7 @@ import { carriesKey, UNLOCK_PATH } from './key.server.js';
 import { opensSite, type Pass } from './pass.js';
 import {
 	CONTRIBUTE_PATH,
+	GAZER_PATH,
 	isUnder,
 	KEEPER_PATH,
 	LISTENER_PATH,
@@ -49,6 +50,10 @@ const OPEN_EXACT = new Set([
 	// The keeper tools beneath it are open at the gate too (OPEN_PREFIXES) but
 	// guarded by session in hooks.server.ts (see #lib/server/keeperGuard).
 	KEEPER_PATH,
+	// The gazer sign-in page, open for the same reason as the keeper's: a gazer
+	// signs in from far away, without a pass, and it too shows nothing from the
+	// archive until a one-time code signs an existing account in.
+	GAZER_PATH,
 	// The presence beat. Open here for the same reason as /keeper/ below: a
 	// signed-in keeper whose pass has lapsed must reach SvelteKit, where their
 	// session mints a new one. The route itself answers 401 to anyone without a

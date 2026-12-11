@@ -1,7 +1,7 @@
 /**
  * The sign-in and account-creation flows, run against the real better-auth
- * config and a migrated SQLite database. These are the calls the keeper pages
- * make (src/routes/keeper/+page.server.ts and settings/create-user), so a
+ * config and a migrated SQLite database. These are the calls the sign-in pages
+ * make (#lib/server/signIn, and src/routes/keeper/settings/create-user), so a
  * better-auth upgrade that changes their behavior fails here first: OTP sign-in,
  * an admin creating a keeper with the app's own `contributor` role, and the
  * account-created magic link. Also the 30-second wait between sign-in codes
@@ -23,13 +23,22 @@ await vi.hoisted(async () => {
 vi.mock('$app/env/private', async () => (await import('#lib/testing/env.ts')).privateEnv());
 
 // The emails' contents are someone else's test; capture what would be sent.
+// `doors` keeps the sign-in page each email was named for (#lib/signInDoors).
 const sent = vi.hoisted(() => ({
 	otps: new Map<string, string>(),
-	links: new Map<string, string>()
+	links: new Map<string, string>(),
+	doors: new Map<string, string>()
 }));
+type Door = { name: string };
 vi.mock('#lib/server/email.ts', () => ({
-	sendOtpEmail: async (email: string, otp: string) => void sent.otps.set(email, otp),
-	sendAccountCreatedEmail: async (email: string, url: string) => void sent.links.set(email, url)
+	sendOtpEmail: async (email: string, otp: string, door: Door) => {
+		sent.otps.set(email, otp);
+		sent.doors.set(email, door.name);
+	},
+	sendAccountCreatedEmail: async (email: string, url: string, door: Door) => {
+		sent.links.set(email, url);
+		sent.doors.set(email, door.name);
+	}
 }));
 
 // sveltekitCookies writes the session cookie onto the current request event.
@@ -117,6 +126,30 @@ describe('auth flows', () => {
 			headers
 		});
 		expect(sent.links.get('new@example.com')).toContain('/magic-link/verify?token=');
+	});
+
+	it('names each account’s own door in its emails', async () => {
+		await signInWithOtp('keeper@example.com');
+		expect(sent.doors.get('keeper@example.com')).toBe('Cloud Keeper');
+
+		// An admin of its own, so the test stands without the one above.
+		await signInWithOtp('door-admin@example.com');
+		await db.update(user).set({ role: 'admin' }).where(eq(user.email, 'door-admin@example.com'));
+		await signInWithOtp('door-admin@example.com');
+		const created = await auth.api.createUser({
+			body: { name: 'Far Friend', email: 'friend@example.com', role: 'listener' as 'admin' },
+			headers: signedInHeaders()
+		});
+		expect(created.user.role).toBe('listener');
+		await auth.api.signInMagicLink({
+			body: { email: 'friend@example.com', callbackURL: '/gazer', errorCallbackURL: '/gazer' },
+			headers: signedInHeaders()
+		});
+		expect(sent.doors.get('friend@example.com')).toBe('Cloud Gazer');
+
+		sent.doors.delete('friend@example.com');
+		await auth.api.sendVerificationOTP({ body: { email: 'friend@example.com', type: 'sign-in' } });
+		expect(sent.doors.get('friend@example.com')).toBe('Cloud Gazer');
 	});
 
 	it('refuses account creation to a contributor', async () => {

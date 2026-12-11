@@ -13,7 +13,7 @@
 </script>
 
 <svelte:head>
-	<title>Music · Listening · TAG Archive</title>
+	<title>Music · Gazing · TAG Archive</title>
 </svelte:head>
 
 <CardCloud

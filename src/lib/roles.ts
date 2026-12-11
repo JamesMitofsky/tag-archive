@@ -17,6 +17,11 @@
  *  - `contributor`: a keeper whose entries land as proposed additions.
  *  - `admin`: a keeper with full access, accounts included.
  *
+ * On the site, a `listener` is called a gazer: they sign in at Cloud Gazer
+ * (/gazer, see #lib/signInDoors), and every label and message says gazer. The
+ * stored value, the code and the pages' paths (/listening) keep `listener`, so
+ * that no account row or link has to change with the word.
+ *
  * The better-auth admin plugin stores the role as free text (no `roles` map is
  * configured in #lib/server/auth), so this list, not the plugin, is what keeps
  * the column to known values: the forms that set a role validate against it.
@@ -42,7 +47,7 @@ export function isKeeperRole(role: string | null | undefined): boolean {
 export const ROLE_META: Record<Role, { label: string; blurb: string }> = {
 	contributor: { label: 'Contributor', blurb: 'Submits entries as proposed additions.' },
 	listener: {
-		label: 'Listener',
+		label: 'Gazer',
 		blurb: 'Can view specific, assigned artefacts, albums and the meditation walk from anywhere.'
 	},
 	admin: { label: 'Admin', blurb: 'Full access: edit, vet, and manage accounts.' }

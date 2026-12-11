@@ -157,8 +157,8 @@ it against its source every time and show nothing when it no longer resolves
 feature image only while its source is vetted too, and only as the URL and size
 that render it.
 
-**Listener access.** A listener's account views only what an admin chose for
-it (see [Access](#access)): artefacts, albums and the meditation walk.
+**Gazer access.** A gazer's account (the `listener` role) views only what an
+admin chose for it (see [Access](#access)): artefacts, albums and the meditation walk.
 `listener_artefact` holds the artefacts, one row per account and artefact:
 
 | Column        | Notes                                                 |
@@ -200,7 +200,7 @@ SQLite file), then stops it:
 2. `drizzle-kit push --force` — create tables (`--force` because Conductor's shell
    is non-interactive)
 3. `pnpm db:seed` — insert rows from `src/lib/data/seed-data.json`, plus an
-   admin, a contributor and a listener test account
+   admin, a contributor and a gazer test account
 
 Tables after setup: the archive's (see [Data model](#data-model)) plus Better
 Auth's `user`, `session`, `account`, `verification`.
@@ -587,7 +587,7 @@ The pass is checked twice, from one rule (`src/lib/access/gate.ts`):
   under `vite dev`, which doesn't run the middleware.
 
 Without a pass, a page view lands on `/locked`; anything else gets a 401. Always
-open: `/t`, `/locked`, `/unlock`, the keeper sign-in page (`/keeper`), the sign-in
+open: `/t`, `/locked`, `/unlock`, the sign-in pages (`/keeper` and `/gazer`), the sign-in
 endpoints (`/api/auth/*`), the cron endpoint, and the app bundles and decor those
 pages are drawn with.
 
@@ -609,15 +609,24 @@ in `src/lib/roles.ts`:
 
 - **Admin**: a keeper with full access, accounts included.
 - **Contributor**: a keeper whose entries land as proposed additions.
-- **Listener**: signs in to view the artefacts, albums and meditation walk an
+- **Gazer** (stored as the `listener` role, which the code keeps): signs in at
+  Cloud Gazer (`/gazer`) to view the artefacts, albums and meditation walk an
   admin chose for the account, wherever they are, and nothing else of the
-  archive (see below). A listener is
+  archive (see below). A gazer is
   not a keeper: `hooks.server.ts` puts them on `locals.listener`, never
-  `locals.user`, so every keeper check turns them away, and inside `/keeper/*`
-  they reach only the hub (which links them to their pages) and their
-  settings, to sign out. They get no upload draft either.
+  `locals.user`, so every keeper check turns them away. `/keeper` sends them on
+  to `/gazer`, whose hub links them to their pages and signs them out, and
+  everything under `/keeper/*` refuses them. They get no upload draft either.
 
-**A listener sees only what they were given.** Signing in is not being in the
+**Two unlisted sign-in pages.** Cloud Keeper (`/keeper`) and Cloud Gazer
+(`/gazer`) are the same one-time-code sign-in (`src/lib/server/signIn.ts`,
+`src/lib/components/SignInPage.svelte`), linked from nowhere on the site and
+marked `noindex` in both the page and an `X-Robots-Tag` header. Each sends an
+account that belongs at the other on to it, and the sign-in emails and the
+account-created link name and point at the account's own door
+(`src/lib/signInDoors.ts`).
+
+**A gazer sees only what they were given.** Signing in is not being in the
 garden, so a listener's pass (kind `l`) opens only their own pages, everything
 under `/listening`, which show what was chosen for their account (see
 [Data model](#data-model)): `/listening` draws their artefacts in the same cloud

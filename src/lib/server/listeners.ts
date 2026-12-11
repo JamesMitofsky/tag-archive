@@ -63,6 +63,26 @@ export async function hasListenerWalk(userId: string): Promise<boolean> {
 	return !!row;
 }
 
+/**
+ * What listener `userId` was given, as the gazer hub lists it (src/routes/gazer):
+ * each artefact and album by name and date, and whether they have the
+ * meditation walk. Read from the same queries as the listener's own pages, so
+ * it lists exactly what those pages open (vetted artefacts, vetted albums with
+ * a track).
+ */
+export async function loadListenerGiven(userId: string) {
+	const [artefacts, albums, walk] = await Promise.all([
+		loadListenerArtefacts(userId),
+		loadListenerAlbums(userId),
+		hasListenerWalk(userId)
+	]);
+	return {
+		artefacts: artefacts.map((a) => ({ id: a.id, title: a.artefact, date: a.date })),
+		albums: albums.map((a) => ({ id: a.id, title: a.title, artist: a.artist, date: a.date })),
+		walk
+	};
+}
+
 const NOTHING: ListenerAccess = { artefacts: 0, albums: 0, walk: false };
 
 /**

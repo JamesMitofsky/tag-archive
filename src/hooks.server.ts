@@ -113,8 +113,9 @@ const guardAccess: Handle = async ({ event, resolve }) => {
 };
 
 // The keeper sign-in gate (see #lib/server/keeperGuard): anonymous requests into
-// /keeper/* never reach route code, and neither do a listener's: a listener is
-// no keeper, so they reach only the hub, where they sign out.
+// /keeper/* never reach route code, and neither do a gazer's (the `listener`
+// role): a gazer is no keeper, and their own door is /gazer, where /keeper
+// itself sends them.
 const guardKeeper: Handle = async ({ event, resolve }) => {
 	if (event.locals.user) return resolve(event);
 
@@ -127,9 +128,9 @@ const guardKeeper: Handle = async ({ event, resolve }) => {
 	};
 	const access = anonymousKeeperAccess(request);
 	if (access === 'redirect') throw redirect(303, '/keeper');
-	// A listener is signed in but may not, so they get a 403 rather than a 401.
+	// A gazer is signed in but may not, so they get a 403 rather than a 401.
 	if (access === 'refuse') {
-		if (event.locals.listener) throw error(403, 'Listeners can’t use the keeper tools');
+		if (event.locals.listener) throw error(403, 'Gazers can’t use the keeper tools');
 		throw error(401, 'Sign in to continue');
 	}
 	return resolve(event);

@@ -36,6 +36,9 @@ describe('accessDecision (no pass)', () => {
 		'/keeper/',
 		'/keeper/__data.json',
 		'/keeper/artefacts/3',
+		'/gazer',
+		'/gazer/',
+		'/gazer/__data.json',
 		'/api/auth/sign-in/email-otp',
 		'/api/cron/sweep-submissions',
 		'/_app/immutable/entry/start.js',
@@ -358,6 +361,11 @@ describe('accessDecision (no pass)', () => {
 		expect(isOpenPath('/keeper')).toBe(true);
 		expect(isOpenPath('/keeper/')).toBe(true);
 		expect(isOpenPath('/keeper/__data.json')).toBe(true);
+		expect(isOpenPath('/gazerx')).toBe(false);
+		// Only the sign-in page itself: nothing is kept beneath it.
+		expect(isOpenPath('/gazer/anything')).toBe(false);
+		expect(isOpenPath('/gazer/')).toBe(true);
+		expect(isOpenPath('/gazer/__data.json')).toBe(true);
 		expect(isOpenPath('/tx')).toBe(false);
 		expect(isOpenPath('/lockedx')).toBe(false);
 		expect(isOpenPath('/api/authx')).toBe(false);
@@ -626,8 +634,9 @@ describe('gateRequest (edge)', () => {
 		expect(await gateRequest(request(KEEPER_DOOR_URL), () => undefined, undefined)).toBeUndefined();
 	});
 
-	it('opens the keeper sign-in page without a pass, door or no door', async () => {
+	it('opens the keeper and gazer sign-in pages without a pass, door or no door', async () => {
 		expect(await gateRequest(request('/keeper'), () => undefined, SECRET)).toBeUndefined();
+		expect(await gateRequest(request('/gazer'), () => undefined, SECRET)).toBeUndefined();
 		expect(await gateRequest(request(KEEPER_DOOR_URL), () => undefined, SECRET)).toBeUndefined();
 	});
 

@@ -15,6 +15,7 @@
 	import TapToast from '#lib/components/TapToast.svelte';
 	import Presence from '#lib/access/Presence.svelte';
 	import {
+		GAZER_PATH,
 		INSTALLATION_PATH,
 		isUnder,
 		KEEPER_PATH,
@@ -86,9 +87,10 @@
 {/if}
 
 <!-- No nav on the locked page: every link would lead straight back to it. Nor
-     on a listener's pages, whose pass opens none of the pages it names: they
-     draw their own (src/routes/listening/+layout.svelte). -->
-{#if !page.url.pathname.startsWith(KEEPER_PATH) && page.url.pathname !== LOCKED_PATH && !installation && !onListenerPage}
+     on the gazer sign-in page, for the same reason, or a gazer's pages, whose
+     pass opens none of the pages it names: they draw their own
+     (src/routes/listening/+layout.svelte). -->
+{#if !page.url.pathname.startsWith(KEEPER_PATH) && !isUnder(page.url.pathname, GAZER_PATH) && page.url.pathname !== LOCKED_PATH && !installation && !onListenerPage}
 	<PublicNav />
 {/if}
 

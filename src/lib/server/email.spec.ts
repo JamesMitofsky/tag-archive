@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const env = vi.hoisted(() => ({}) as Record<string, string | undefined>);
 vi.mock('$app/env/private', async () => (await import('#lib/testing/env.ts')).privateEnv(env));
 const { sendOtpEmail, sendAccountCreatedEmail, WORDMARK_SRC } = await import('./email');
+const { GAZER_DOOR } = await import('#lib/signInDoors.ts');
 
 type SentBody = {
 	html: string;
@@ -57,5 +58,26 @@ describe.each([
 	it('links no image from a web origin', async () => {
 		await send();
 		expect(sentBody().html).not.toMatch(/<img[^>]+src="https?:/);
+	});
+});
+
+// Each email names the sign-in page the account belongs at (#lib/signInDoors).
+describe('subjects', () => {
+	const subject = () => {
+		const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+		return (JSON.parse(init.body as string) as { subject: string }).subject;
+	};
+
+	it('name Cloud Keeper for a keeper, the default', async () => {
+		await sendOtpEmail('keeper@archive.test', '123456');
+		expect(subject()).toBe('123456 is your Cloud Keeper sign-in code');
+	});
+
+	it('name Cloud Gazer for a gazer', async () => {
+		await sendOtpEmail('friend@archive.test', '123456', GAZER_DOOR);
+		expect(subject()).toBe('123456 is your Cloud Gazer sign-in code');
+		fetchMock.mockClear();
+		await sendAccountCreatedEmail('friend@archive.test', 'https://archive.test/gazer', GAZER_DOOR);
+		expect(subject()).toBe('Your Cloud Gazer account is ready');
 	});
 });
