@@ -8,6 +8,7 @@
 	import ArchiveIcon from 'phosphor-svelte/lib/ArchiveIcon';
 	import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon';
 	import TrashIcon from 'phosphor-svelte/lib/TrashIcon';
+	import PlusIcon from 'phosphor-svelte/lib/PlusIcon';
 	import { isRole, ROLE_META, roleLabel } from '#lib/roles.ts';
 	import { describeAccess } from '#lib/listening.ts';
 	import type { ActionData, PageData } from './$types';
@@ -51,7 +52,17 @@
 
 <main class="relative min-h-dvh overflow-x-hidden px-4 py-8 sm:py-12">
 	<div class="relative z-10 mx-auto w-full max-w-2xl space-y-6">
-		<BackButton />
+		<header class="flex items-center justify-between gap-4">
+			<BackButton />
+			<a
+				href="/keeper/settings/create-user"
+				aria-label="New account"
+				title="New account"
+				class="rounded-full border border-white/40 bg-white/25 p-2.5 text-gray-700 shadow-sm backdrop-blur-md transition hover:bg-white/40 hover:text-gray-900"
+			>
+				<PlusIcon size={20} />
+			</a>
+		</header>
 
 		<article class="rounded-sm bg-white/95 p-6 text-gray-900 shadow-xl ring-1 ring-black/5 sm:p-8">
 			<h1 class="flex items-center gap-2 text-2xl font-semibold tracking-tight">

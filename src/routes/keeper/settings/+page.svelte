@@ -8,7 +8,6 @@
 	import AddressBookIcon from 'phosphor-svelte/lib/AddressBookIcon';
 	import UserGearIcon from 'phosphor-svelte/lib/UserGearIcon';
 	import KeyIcon from 'phosphor-svelte/lib/KeyIcon';
-	import PlusIcon from 'phosphor-svelte/lib/PlusIcon';
 	import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon';
 	import type { Component } from 'svelte';
 	import type { PageData } from './$types';
@@ -21,8 +20,6 @@
 		icon: Component<{ size?: number; class?: string }>;
 		label: string;
 		badge?: number;
-		/** A secondary action on the same row, drawn as an icon button. */
-		add?: { href: string; label: string };
 	}
 
 	// Grouped by what they act on: the archive's content, and who can get in.
@@ -43,12 +40,7 @@
 		{
 			label: 'Access',
 			controls: [
-				{
-					href: '/keeper/settings/accounts',
-					icon: UserGearIcon,
-					label: 'Accounts',
-					add: { href: '/keeper/settings/create-user', label: 'New account' }
-				},
+				{ href: '/keeper/settings/accounts', icon: UserGearIcon, label: 'Accounts' },
 				{ href: '/keeper/settings/keys', icon: KeyIcon, label: 'Unlock keys' }
 			]
 		}
@@ -104,10 +96,10 @@
 					</h2>
 					<ul class="divide-y divide-gray-200 rounded-sm border border-gray-200">
 						{#each group.controls as control (control.href)}
-							<li class="flex items-stretch">
+							<li>
 								<a
 									href={control.href}
-									class="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-sm text-gray-800 transition hover:bg-gray-50"
+									class="flex items-center gap-3 px-4 py-3 text-sm text-gray-800 transition hover:bg-gray-50"
 								>
 									<control.icon size={18} class="shrink-0 text-gray-500" />
 									<span class="flex-1">{control.label}</span>
@@ -120,16 +112,6 @@
 									{/if}
 									<CaretRightIcon size={16} class="shrink-0 text-gray-400" />
 								</a>
-								{#if control.add}
-									<a
-										href={control.add.href}
-										aria-label={control.add.label}
-										title={control.add.label}
-										class="flex items-center border-l border-gray-200 px-4 text-gray-500 transition hover:bg-gray-50 hover:text-gray-900"
-									>
-										<PlusIcon size={16} />
-									</a>
-								{/if}
 							</li>
 						{/each}
 					</ul>

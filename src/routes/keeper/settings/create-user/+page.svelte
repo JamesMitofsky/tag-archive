@@ -73,10 +73,10 @@
 						Create another
 					</a>
 					<a
-						href="/keeper/settings"
+						href="/keeper/settings/accounts"
 						class="rounded-sm border border-gray-300 px-4 py-2 text-sm text-gray-800 transition hover:bg-gray-50"
 					>
-						Back to admin
+						Back to accounts
 					</a>
 				</div>
 			{:else}
