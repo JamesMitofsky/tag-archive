@@ -4,20 +4,21 @@
  * ends and there is no edge to bump into.
  *
  * Things that belong together sit together. An event, its artefacts and its
- * photographs form a cluster, and the clusters are laid out as a calendar (see
- * ./season): a column for each year, oldest at the left, and a row for each
- * season, winter at the top. Open water parts the columns and rows, and within
- * a year's season the clusters run left to right in date order. So drifting
- * sideways along a row is drifting through one time of year, year after year,
- * and drifting up or down is drifting through the seasons of one year. The
- * page names the year and the season in view at the screen's edges.
+ * photographs form a cluster. The clusters of each season of each year form an
+ * island, labeled at its center with its year ("2024"); the islands of each
+ * season, from every year, form an archipelago, labeled at its head with its
+ * season ("Winter"); and within an island the clusters run in date order. So
+ * drifting through an archipelago is drifting through the years of one season,
+ * drifting nearby is finding related things, and the bubbles say which season
+ * and year you are in. The straits between years are narrower than the
+ * channels between seasons, so the field reads as seasons first, then years.
  *
  * Pure and free of the DOM: the projector page draws what this decides.
  * Positions are world pixels. `cam` is the world point at the screen's center.
  */
 
 import type { Vec } from './physics.ts';
-import { seasonOf, yearOf, type Season, type Year } from './season.ts';
+import { seasonOf, seasonYearOf, type Season, type SeasonYear } from './season.ts';
 
 export type FieldKind = 'artefact' | 'photo' | 'event';
 
@@ -82,16 +83,17 @@ export type Placed = {
 };
 
 /**
- * A year's column or a season's row of the calendar: where its items sit
- * along its axis, in world px, from `start` to `end`. The open water around
- * it is not part of it.
+ * A bubble naming a group, by the place it sits: a season's at the head of its
+ * archipelago, a year's at the center of its island.
  */
-export type Band = {
+export type Group = {
+	/** A season's key, or a year's as `season/year`: unique across the world. */
 	key: string;
-	/** What its mark says: "2023", "Summer", "Season unknown". */
+	level: 'season' | 'year';
+	/** What the bubble says: "Winter", "Season unknown", "2024", "2023–24". */
 	label: string;
-	start: number;
-	end: number;
+	x: number;
+	y: number;
 };
 
 export type World = {
@@ -100,10 +102,11 @@ export type World = {
 	/** The side of one layout cell, and so roughly the gap between neighbors. */
 	cell: number;
 	placed: Placed[];
-	/** The columns, along x: oldest first, then the undated. */
-	years: Band[];
-	/** The rows, along y: winter to fall, then the unknown. */
-	seasons: Band[];
+	/**
+	 * Each season, winter to fall and then the unknown, followed by its years
+	 * in date order.
+	 */
+	groups: Group[];
 };
 
 /** An A4 page, portrait: what an artefact scan with no stored size is drawn as. */
@@ -151,17 +154,14 @@ export type LayoutOptions = {
 	/** The projector's size in CSS px: the world is shaped like it. */
 	viewW: number;
 	viewH: number;
-	/** About how many items one screen shows over a full season (the water between shows fewer). */
+	/** About how many items one screen shows over an island (the water between shows fewer). */
 	perScreen?: number;
-	/** The share of a season's places left empty, so the water has room to breathe. */
+	/** The share of an island's cells left empty, so the water has room to breathe. */
 	emptyShare?: number;
-	/** The open water between neighboring years, and between seasons, in cells. */
+	/** The open water between neighboring seasons, in cells. */
 	channel?: number;
-	/**
-	 * The open water added where the newest year wraps round to the oldest, in
-	 * cells, so the jump back reads as one rather than as the next year.
-	 */
-	seam?: number;
+	/** The open water between neighboring years within a season, in cells. */
+	strait?: number;
 	seed?: number;
 };
 
@@ -218,97 +218,316 @@ export function orderByCluster(items: readonly FieldItem[]): FieldItem[] {
 	return orderedClusters(items).flatMap((cluster) => cluster.items);
 }
 
-/** A year's season: the items of one box of the calendar, by its column and row. */
-export type CalendarCell = { year: number; season: number; items: FieldItem[] };
+export type YearGroup = SeasonYear & { items: FieldItem[] };
 
-export type Calendar = {
-	/** The columns, oldest first, then the undated. Only years with something in them. */
-	years: Year[];
-	/** The rows, winter to fall, then the unknown. Only seasons with something in them. */
-	seasons: Season[];
-	/** The boxes with something in them, each one's clusters in date order. */
-	cells: CalendarCell[];
+export type SeasonGroup = Season & {
+	items: FieldItem[];
+	/** The season's items again, by year (see #lib/installation/season), in date order. */
+	years: YearGroup[];
 };
 
+const byKey = (a: { key: string }, b: { key: string }) =>
+	a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+
 /**
- * The items gathered into a calendar (see ./season): by year, and within a
- * year by season. A cluster is never split: it joins the year and season of
- * its date, so an event's photographs sit with it even when one was taken the
- * week after, or the next January.
+ * The items gathered into seasons across the years (see
+ * #lib/installation/season), winter to fall, and within each season into its
+ * years, each season's and each year's clusters in date order. A cluster is
+ * never split: it joins the season and year of its date, so an event's
+ * photographs sit with it even when one was taken the week after.
  */
-export function groupByCalendar(items: readonly FieldItem[]): Calendar {
-	const years = new Map<string, Year>();
-	const seasons = new Map<string, Season>();
-	const cells = new Map<string, { year: Year; season: Season; items: FieldItem[] }>();
+export function groupBySeason(items: readonly FieldItem[]): SeasonGroup[] {
+	const groups = new Map<string, SeasonGroup>();
+	/** Each season's years, by key. */
+	const yearsOf = new Map<string, Map<string, YearGroup>>();
 	for (const cluster of orderedClusters(items)) {
-		const year = yearOf(cluster.date);
 		const season = seasonOf(cluster.date);
-		years.set(year.key, year);
-		seasons.set(season.key, season);
-		const key = `${year.key} ${season.key}`;
-		let cell = cells.get(key);
-		if (!cell) {
-			cell = { year, season, items: [] };
-			cells.set(key, cell);
+		let group = groups.get(season.key);
+		let years = yearsOf.get(season.key);
+		if (!group || !years) {
+			group = { ...season, items: [], years: [] };
+			years = new Map();
+			groups.set(season.key, group);
+			yearsOf.set(season.key, years);
 		}
-		cell.items.push(...cluster.items);
+		group.items.push(...cluster.items);
+		const year = seasonYearOf(cluster.date);
+		let inYear = years.get(year.key);
+		if (!inYear) {
+			inYear = { ...year, items: [] };
+			years.set(year.key, inYear);
+			group.years.push(inYear);
+		}
+		inYear.items.push(...cluster.items);
 	}
-	const byKey = (a: { key: string }, b: { key: string }) =>
-		a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
-	const yearList = [...years.values()].sort(byKey);
-	const seasonList = [...seasons.values()].sort(byKey);
-	const yearIndex = new Map(yearList.map((year, i) => [year.key, i]));
-	const seasonIndex = new Map(seasonList.map((season, i) => [season.key, i]));
-	return {
-		years: yearList,
-		seasons: seasonList,
-		cells: [...cells.values()].map((cell) => ({
-			year: yearIndex.get(cell.year.key)!,
-			season: seasonIndex.get(cell.season.key)!,
-			items: cell.items
-		}))
-	};
+	// The years arrive in date order with their clusters; sorting by key
+	// makes that hold by construction rather than by that ordering.
+	for (const group of groups.values()) group.years.sort(byKey);
+	return [...groups.values()].sort(byKey);
 }
 
-/** The narrowest a year's column is, in cells, however little it holds. */
-const MIN_WIDTH = 2;
-/** The shortest a season's row is, in cells. */
-const MIN_HEIGHT = 1;
+/** A cell of an island, as whole-cell offsets from the island's center. */
+type Cell = { i: number; j: number };
 
 /**
- * The places, `rows` by `cols`, that `count` items take in a box `w` by `h`
- * cells: about as far apart across as down, so a box holding a few spreads
- * them over itself rather than bunching them at its start, and never closer
- * than a cell either way while the box has room for that (see `fitWidths`).
+ * An island's outline is a superellipse, |x/a|^n + |y/b|^n <= 1: rounder than
+ * a rectangle, so it reads as an island, but squarer than an ellipse, so it
+ * leaves less of its slot as open water.
  */
-function lattice(count: number, w: number, h: number): { rows: number; cols: number } {
-	const maxRows = Math.max(1, Math.floor(h));
-	const maxCols = Math.max(1, Math.floor(w));
-	const spacing = Math.sqrt((w * h) / count);
-	let rows = Math.min(maxRows, Math.max(1, Math.round(h / spacing)));
-	let cols = Math.ceil(count / rows);
-	if (cols > maxCols) {
-		rows = Math.min(maxRows, Math.ceil(count / maxCols));
-		cols = Math.ceil(count / rows);
+const SHAPE = 3;
+/** Kept clear at every island's center for its bubble: the label is wider than tall. */
+const isBubble = (i: number, j: number) => j === 0 && Math.abs(i) <= 1;
+/**
+ * The coastline dips in and out, by up to a seventh of the way in, and about
+ * this far on average: its reach, as a share of the outline's.
+ */
+const SHORE_AVERAGE = 0.93;
+
+/**
+ * The cells within a superellipse reaching `rx` and `ry` from its center (to
+ * the outermost cells' centers), its coast at `shore` of that reach for each
+ * angle, less the bubble's. In serpentine row order, the top row left to right
+ * and the next back again, so neighbors in date order are neighbors in space.
+ */
+function outline(rx: number, ry: number, shore: (theta: number) => number): Cell[] {
+	const cells: Cell[] = [];
+	const reachX = Math.ceil(rx);
+	const reachY = Math.ceil(ry);
+	for (let j = -reachY; j <= reachY; j++) {
+		const row: Cell[] = [];
+		for (let i = -reachX; i <= reachX; i++) {
+			if (isBubble(i, j)) continue;
+			const x = Math.abs(i / rx);
+			const y = Math.abs(j / ry);
+			const r = (x ** SHAPE + y ** SHAPE) ** (1 / SHAPE);
+			if (r <= shore(Math.atan2(y * Math.sign(j), x * Math.sign(i)))) row.push({ i, j });
+		}
+		if ((j + reachY) % 2 === 1) row.reverse();
+		cells.push(...row);
 	}
-	return { rows, cols };
+	return cells;
 }
 
 /**
- * Lay the items out as a calendar: a column for each year and a row for each
- * season, parted by channels of open water, so the same time of year in
- * neighboring years sits side by side. Each year's season is a box whose items
- * sit on a grid of places in date order, filling each column of places top to
- * bottom (and the next back up again, so neighbors in date order are neighbors
- * in space) before moving right. So a season's row runs in date order from
- * left to right across all the years. Some places stay empty, and each item is
- * nudged off its place and given its own size, so the result reads as things
- * floating on water rather than as a grid.
+ * How far an island `w` by `h` cells reaches from its center to its outer
+ * cells' centers: cell centers sit at whole offsets, so (w - 1) / 2, and
+ * never so little that the bubble's row has no shore either side of it.
+ */
+const reach = (w: number, h: number) => ({
+	rx: Math.max(1.5, (w - 1) / 2),
+	ry: Math.max(0.5, (h - 1) / 2)
+});
+
+/**
+ * The cells of an island `w` by `h` cells: those within its outline, less the
+ * bubble's (see `outline`). The coastline dips in and out, so islands aren't
+ * stamped from one mold. A box is sized to hold its items (see `roundSide`),
+ * but a coast that dips in more than most can leave it a cell or two short of
+ * `least`, and then the outline grows a little past the box.
+ */
+function islandCells(least: number, w: number, h: number, random: () => number): Cell[] {
+	const a = random() * Math.PI * 2;
+	const b = random() * Math.PI * 2;
+	const shore = (theta: number) =>
+		1 - 0.04 * (1 - Math.sin(3 * theta + a)) - 0.03 * (1 - Math.sin(5 * theta + b));
+	const { rx, ry } = reach(w, h);
+	for (let grow = 1; ; grow *= 1.03) {
+		const cells = outline(rx * grow, ry * grow, shore);
+		if (cells.length >= least) return cells;
+	}
+}
+
+/** The fewest cells across an island: its bubble's three, with shore either side. */
+const SMALLEST = 3.5;
+
+const sides = new Map<number, number>();
+/**
+ * The side of the smallest round island with `needed` cells, counted on its
+ * actual outline with the coast at its average reach, in quarter cells. So a
+ * small island, where the bubble and the steps of the coast take much of its
+ * box, gets the room it really needs.
+ */
+function roundSide(needed: number): number {
+	let side = sides.get(needed);
+	if (side !== undefined) return side;
+	for (side = SMALLEST; ; side += 0.25) {
+		const { rx, ry } = reach(side, side);
+		if (outline(rx, ry, () => SHORE_AVERAGE).length >= needed) break;
+	}
+	sides.set(needed, side);
+	return side;
+}
+
+/**
+ * Splits `widths`, in order, into at most `rows` runs whose longest is as
+ * short as it can be, so the rows come out about equally long.
+ */
+function balancedRows(widths: readonly number[], rows: number): number[][] {
+	const split = (cap: number) => {
+		const out: number[][] = [];
+		let sum = Infinity;
+		widths.forEach((width, index) => {
+			if (sum + width > cap) {
+				out.push([]);
+				sum = 0;
+			}
+			out[out.length - 1].push(index);
+			sum += width;
+		});
+		return out;
+	};
+	let low = Math.max(0, ...widths);
+	let high = widths.reduce((sum, width) => sum + width, 0);
+	for (let step = 0; step < 40 && high - low > 1e-6; step++) {
+		const mid = (low + high) / 2;
+		if (split(mid).length <= rows) high = mid;
+		else low = mid;
+	}
+	return split(high);
+}
+
+/** The band of open water at the head of a season where its bubble sits, in cells. */
+const HEAD = 2;
+/** The narrowest a season may be, so its name fits across its head. */
+const SEASON_WIDTH = 4.5;
+
+/**
+ * The box an island or a season would like, `w` by `h` cells, and the area it
+ * needs whatever its shape.
+ */
+type Want = { area: number; w: number; h: number };
+
+/**
+ * A box for `want` in a row with `room` cells of height: its own shape if that
+ * fits, else as tall as the room and stretched along the row to keep its area.
+ */
+function fitBox(want: Want, room: number): { w: number; h: number } {
+	const h = Math.min(room, want.h);
+	return { w: Math.max(h === want.h ? want.w : 0, want.area / h, SMALLEST), h };
+}
+
+/** A box in a frame, by its center relative to the frame's top left, and its row. */
+type Slot = { x: number; y: number; w: number; h: number; row: number };
+
+/**
+ * `wants` boxed for rows `rowH` tall and balanced over `count` rows with `gap`
+ * between boxes: the boxes, the rows (as indices into them) and the longest
+ * row's length. Null when they make fewer rows than that, a count already tried.
+ */
+function rowsOf(wants: readonly Want[], rowH: number, count: number, gap: number) {
+	const boxes = wants.map((want) => fitBox(want, rowH));
+	const rows = balancedRows(
+		boxes.map((b) => b.w + gap),
+		count
+	);
+	if (rows.length < count) return null;
+	const length = (row: number[]) => row.reduce((sum, k) => sum + boxes[k].w + gap, 0) - gap;
+	return { boxes, rows, longest: Math.max(...rows.map(length)) };
+}
+
+/** The height of each of `count` rows in a frame `h` tall, with `gap` between them. */
+const rowHeight = (h: number, count: number, gap: number) => (h - (count - 1) * gap) / count;
+
+/**
+ * The narrowest frame `h` cells tall that holds `wants` as `arrange` lays
+ * them, none squeezed below the box it wants: Infinity when none fits.
+ */
+function widthAt(wants: readonly Want[], h: number, gap: number): number {
+	let least = Infinity;
+	for (let count = 1; count <= wants.length; count++) {
+		const rowH = rowHeight(h, count, gap);
+		if (rowH < SMALLEST) break;
+		const laid = rowsOf(wants, rowH, count, gap);
+		if (laid) least = Math.min(least, laid.longest);
+	}
+	return least;
+}
+
+/**
+ * Lays `wants` out in order filling a frame `w` by `h` cells: in rows of one
+ * height with `gap` of water between boxes and between rows, serpentine (odd
+ * rows run right to left), each row's boxes widening in step to fill its
+ * width. Of the row counts that fit without squeezing a box narrower than it
+ * wants, it takes the one whose boxes come out roundest, each weighed by its
+ * area. A frame from `widthAt` always has such a count; were there none, it
+ * would take the least squeezed.
+ */
+function arrange(wants: readonly Want[], w: number, h: number, gap: number): Slot[] {
+	let best: { slots: Slot[]; squeeze: number; cost: number } | null = null;
+	for (let count = 1; count <= wants.length; count++) {
+		const rowH = rowHeight(h, count, gap);
+		if (count > 1 && rowH < SMALLEST) break;
+		const laid = rowsOf(wants, rowH, count, gap);
+		if (!laid) continue;
+		const slots: Slot[] = [];
+		let cost = 0;
+		const squeeze = Math.max(0, laid.longest - w);
+		laid.rows.forEach((row, r) => {
+			const natural = row.reduce((sum, k) => sum + laid.boxes[k].w, 0);
+			const stretch = (w - (row.length - 1) * gap) / natural;
+			const y = r * (rowH + gap) + rowH / 2;
+			let left = 0;
+			for (const k of row) {
+				const bw = laid.boxes[k].w * stretch;
+				const bh = laid.boxes[k].h;
+				slots[k] = { x: r % 2 === 0 ? left + bw / 2 : w - left - bw / 2, y, w: bw, h: bh, row: r };
+				left += bw + gap;
+				cost += wants[k].area * Math.abs(Math.log(bw / bh));
+			}
+		});
+		if (
+			!best ||
+			squeeze < best.squeeze - 1e-9 ||
+			(Math.abs(squeeze - best.squeeze) <= 1e-9 && cost < best.cost)
+		) {
+			best = { slots, squeeze, cost };
+		}
+	}
+	return best?.slots ?? [];
+}
+
+/** A season's frame `h` cells tall, its head included: as narrow as holds its years. */
+function seasonBox(wants: readonly Want[], h: number, gap: number): { w: number; h: number } {
+	return { w: Math.max(SEASON_WIDTH, widthAt(wants, h - HEAD, gap)), h };
+}
+
+/**
+ * The box a season would like for its year islands, `wants`, with `gap`
+ * between them and its head included: about as wide as tall, with the least
+ * open water.
+ */
+function seasonWant(wants: readonly Want[], gap: number): Want {
+	const total = wants.reduce((sum, want) => sum + (want.w + gap) * (want.h + gap), 0);
+	const tallest = Math.max(SMALLEST, ...wants.map((want) => want.h));
+	const highest = HEAD + Math.max(tallest, 2 * Math.sqrt(total));
+	let best: (Want & { score: number }) | null = null;
+	for (let h = HEAD + SMALLEST; h <= highest + 1e-9; h += 0.25) {
+		const { w } = seasonBox(wants, h, gap);
+		if (!Number.isFinite(w)) continue;
+		const score = w * h * (1 + Math.abs(Math.log(w / h)));
+		if (!best || score < best.score) best = { area: w * h, w, h, score };
+	}
+	const { w, h } = best ?? { w: SEASON_WIDTH, h: HEAD + SMALLEST };
+	return { area: w * h, w, h };
+}
+
+/**
+ * Lay the items out as islands, one per season of each year, each with its
+ * bubble's cells kept clear at its center. Within an island the items sit on
+ * a grid of cells in date order; some cells stay empty, and each item is
+ * nudged off its cell's center and given its own size, so the result reads as
+ * things floating on water rather than as a grid.
  *
- * A season's row is as tall, and a year's column as wide, as its fullest box
- * needs. Of the shapes that allows, the one kept leaves the least open water
- * while staying near the screen's shape. The world is never smaller than a
- * screen, so no item can be seen twice at once across the seam.
+ * A season's islands gather into an archipelago, its years in date order
+ * along rows (`arrange`), with a strait of open water between years and a
+ * band at its head where the season's bubble sits. The archipelagos run
+ * winter to fall along rows of one height, a serpentine again (left to right,
+ * then back), so drifting in one direction is drifting through the year. A
+ * season too big to be round at that height stretches along its row instead,
+ * and each row's seasons widen to fill the world's width, so the open water
+ * is the channels between seasons, the straits between years and the water
+ * around the small ones. The world is shaped like the screen and never
+ * smaller than one, so no item can be seen twice at once across the seam.
  */
 export function layoutField(items: readonly FieldItem[], options: LayoutOptions): World {
 	const {
@@ -316,8 +535,8 @@ export function layoutField(items: readonly FieldItem[], options: LayoutOptions)
 		viewH,
 		perScreen = 37,
 		emptyShare = 0.08,
-		channel = 1,
-		seam = 2,
+		channel = 2,
+		strait = 1,
 		seed = 7
 	} = options;
 	const random = seededRandom(seed);
@@ -326,148 +545,164 @@ export function layoutField(items: readonly FieldItem[], options: LayoutOptions)
 	const minCols = viewW / cell + 1;
 	const minRows = viewH / cell + 1;
 
-	const calendar = groupByCalendar(items);
-	const columns = calendar.years.length;
-	const rowCount = calendar.seasons.length;
-	/** The open water across the world: a channel after each year, and the seam. */
-	const water = columns * channel + seam;
-	if (!calendar.cells.length) {
+	const seasons = groupBySeason(items).map((group) => {
+		const years = group.years.map((year) => {
+			const needed = Math.ceil(year.items.length / (1 - emptyShare));
+			// The size of its box when round, and never too small for its bubble.
+			const side = roundSide(needed);
+			return { year, want: { area: side * side, w: side, h: side } };
+		});
 		return {
-			width: minCols * cell,
-			height: minRows * cell,
-			cell,
-			placed: [],
-			years: [],
-			seasons: []
+			group,
+			years,
+			want: seasonWant(
+				years.map((year) => year.want),
+				strait
+			)
 		};
-	}
-	// The places each box needs, empty ones included.
-	const needs = calendar.cells.map((c) => Math.ceil(c.items.length / (1 - emptyShare)));
+	});
 
-	// A box `w` by `h` has floor(w) by floor(h) places a cell apart, so these
-	// give each box room for its places, a cell apart, at the least size.
-	const fitWidths = (heights: readonly number[]) => {
-		const widths = new Array<number>(columns).fill(MIN_WIDTH);
-		calendar.cells.forEach((c, k) => {
-			const across = Math.ceil(needs[k] / Math.floor(heights[c.season]));
-			widths[c.year] = Math.max(widths[c.year], across);
-		});
-		return widths;
-	};
-	const sum = (values: readonly number[]) => values.reduce((total, v) => total + v, 0);
-	/** How much open water a calendar of these row heights leaves, and how far from the screen's shape it is. */
-	const score = (heights: readonly number[]) => {
-		const cols = Math.max(minCols, sum(fitWidths(heights)) + water);
-		const height = Math.max(minRows, sum(heights) + rowCount * channel);
-		return cols * height * (1 + Math.abs(Math.log(cols / height / aspect)));
-	};
-
-	// Try a range of heights for the whole calendar. For each, share it among
-	// the seasons by how much they hold, then let each season's row grow or
-	// shrink a cell at a time while that leaves less water: a busy winter in
-	// one year is better met by a taller winter row than by that year's column
-	// widening for every season. The years fit whatever the rows come to. Keep
-	// whichever leaves the least water, still near the screen's shape.
-	const seasonNeeds = new Array<number>(rowCount).fill(0);
-	calendar.cells.forEach((c, k) => (seasonNeeds[c.season] += needs[k]));
-	const totalNeed = sum(seasonNeeds);
-	let best: { heights: number[]; score: number } | null = null;
-	const tallest = Math.max(rowCount * MIN_HEIGHT, Math.sqrt(totalNeed / aspect) * 2);
-	for (let total = rowCount * MIN_HEIGHT; total <= tallest + 1e-9; total += 1) {
-		const heights = seasonNeeds.map((need) =>
-			Math.max(MIN_HEIGHT, Math.round((total * need) / totalNeed))
+	/**
+	 * A season's box in a row `rowH` cells tall: its own shape if that fits,
+	 * else as tall as the row and as wide as it then needs to be.
+	 */
+	const box = (season: (typeof seasons)[number], rowH: number) => {
+		const room = rowH - channel;
+		if (room >= season.want.h) return { w: season.want.w, h: season.want.h };
+		return seasonBox(
+			season.years.map((year) => year.want),
+			room,
+			strait
 		);
-		let current = score(heights);
-		for (let improved = true; improved;) {
-			improved = false;
-			for (let r = 0; r < rowCount; r++) {
-				for (const delta of [1, -1]) {
-					if (heights[r] + delta < MIN_HEIGHT) continue;
-					heights[r] += delta;
-					const next = score(heights);
-					if (next < current - 1e-9) {
-						current = next;
-						improved = true;
-					} else heights[r] -= delta;
-				}
-			}
-		}
-		if (!best || current < best.score) best = { heights: [...heights], score: current };
-	}
-	let heights = best!.heights;
-	let widths = fitWidths(heights);
-	// A small archive's calendar is smaller than a screen: stretch it to one.
-	const across = sum(widths) + water;
-	if (across < minCols) widths = widths.map((w) => (w * (minCols - water)) / sum(widths));
-	const down = sum(heights) + rowCount * channel;
-	if (down < minRows) {
-		heights = heights.map((h) => (h * (minRows - rowCount * channel)) / sum(heights));
-	}
-
-	// Each band's start, in cells: half a channel in from its share of the world.
-	const starts = (sizes: readonly number[]) => {
-		let at = channel / 2;
-		return sizes.map((size) => {
-			const start = at;
-			at += size + channel;
-			return start;
-		});
 	};
-	const lefts = starts(widths);
-	const tops = starts(heights);
+
+	// Try a range of row heights, from the least that holds a season's head
+	// and one island. For each, take the number of rows that gives the world
+	// the screen's shape, balance the seasons across them, and keep whichever
+	// leaves the least open water, still near the screen's shape.
+	let best: { rowH: number; cols: number; rows: number[][]; score: number } | null = null;
+	const lowest = HEAD + SMALLEST + channel;
+	const tallest = Math.max(lowest, ...seasons.map((season) => season.want.h + channel));
+	for (let rowH = lowest; rowH <= tallest + 1e-9; rowH += 0.25) {
+		const widths = seasons.map((season) => box(season, rowH).w + channel);
+		const length = widths.reduce((sum, width) => sum + width, 0);
+		const target = Math.max(1, Math.round(Math.sqrt(length / (rowH * aspect))));
+		for (const count of [target - 1, target, target + 1]) {
+			if (count < 1) continue;
+			const rows = seasons.length ? balancedRows(widths, count) : [];
+			const longest = Math.max(0, ...rows.map((row) => row.reduce((sum, k) => sum + widths[k], 0)));
+			const cols = Math.max(minCols, longest);
+			const height = Math.max(minRows, rows.length * rowH);
+			const score = cols * height * (1 + Math.abs(Math.log(cols / height / aspect)));
+			if (!best || score < best.score) best = { rowH, cols, rows, score };
+		}
+	}
+	const { cols, rows } = best!;
+	const height = Math.max(minRows, rows.length * best!.rowH);
+	// A small archive's world is taller than its rows: share the rest between them.
+	const rowH = height / Math.max(1, rows.length);
 
 	const placed: Placed[] = [];
-	calendar.cells.forEach((c, k) => {
-		const w = widths[c.year];
-		const h = heights[c.season];
-		const { rows, cols } = lattice(needs[k], w, h);
-		const dx = w / cols;
-		const dy = h / rows;
+	const groups: Group[] = [];
 
-		// Spread the empty places evenly, with a little randomness, rather than
-		// leaving them all at the end.
-		const total = rows * cols;
-		const count = c.items.length;
-		const empties = total - count;
+	/**
+	 * Fills an island `w` by `h` cells centered at (`cx`, `cy`) with `items`
+	 * in date order, its cells' order mirrored when `flip` is -1.
+	 */
+	const fillIsland = (
+		items: readonly FieldItem[],
+		cx: number,
+		cy: number,
+		w: number,
+		h: number,
+		flip: number
+	) => {
+		const cells = islandCells(items.length, w, h, random);
+		// Spread the empty cells evenly, with a little randomness, rather than
+		// leaving them all at the end of the last row.
+		const total = cells.length;
+		const empties = total - items.length;
 		const skip = new Set<number>();
-		for (let e = 0; e < empties; e++) {
-			skip.add(Math.min(total - 1, Math.floor(((e + random()) * total) / empties)));
+		for (let k = 0; k < empties; k++) {
+			skip.add(Math.min(total - 1, Math.floor(((k + random()) * total) / empties)));
 		}
 
 		let next = 0;
-		for (let index = 0; index < total && next < count; index++) {
-			// Leave a place empty only while there are still enough places for the rest.
-			if (skip.has(index) && total - index > count - next) continue;
-			const item = c.items[next++];
-			const col = Math.floor(index / rows);
-			// Down one column of places, back up the next.
-			const row = col % 2 === 0 ? index % rows : rows - 1 - (index % rows);
+		for (let index = 0; index < total && next < items.length; index++) {
+			// Leave a cell empty only while there are still enough cells for the rest.
+			if (skip.has(index) && total - index > items.length - next) continue;
+			const item = items[next++];
 			const long =
 				cell * 0.6 * (0.8 + random() * 0.32) * (item.kind === 'event' && !item.src ? 0.82 : 1);
 			placed.push({
 				item,
-				x: (lefts[c.year] + (col + 0.5 + (random() - 0.5) * 0.44) * dx) * cell,
-				y: (tops[c.season] + (row + 0.5 + (random() - 0.5) * 0.44) * dy) * cell,
+				x: (cx + flip * cells[index].i + (random() - 0.5) * 0.44) * cell,
+				y: (cy + cells[index].j + (random() - 0.5) * 0.44) * cell,
 				...restSize(long, item.aspect),
 				phase: random()
 			});
 		}
+	};
+
+	rows.forEach((row, r) => {
+		const boxes = row.map((k) => {
+			const b = box(seasons[k], best!.rowH);
+			// A full-height season takes the row's full height.
+			return b.h === best!.rowH - channel ? { w: b.w, h: rowH - channel } : b;
+		});
+		// Each season widens in step with the others, to fill the row.
+		const natural = boxes.reduce((sum, b) => sum + b.w, 0);
+		const stretch = (cols - row.length * channel) / natural;
+		let x = 0;
+		const slots = row.map((k, n) => {
+			const w = boxes[n].w * stretch;
+			const slot = { season: seasons[k], w, h: boxes[n].h, left: x };
+			x += w + channel;
+			return slot;
+		});
+
+		// The serpentine: odd rows run right to left, and everything in them is
+		// mirrored, so each season's own date order runs with the row.
+		const sign = r % 2 === 0 ? 1 : -1;
+		for (const slot of slots) {
+			const cx =
+				r % 2 === 0
+					? slot.left + channel / 2 + slot.w / 2
+					: cols - slot.left - channel / 2 - slot.w / 2;
+			const top = r * rowH + rowH / 2 - slot.h / 2;
+			const { group, years } = slot.season;
+			groups.push({
+				key: group.key,
+				level: 'season',
+				label: group.label,
+				x: cx * cell,
+				y: (top + HEAD / 2) * cell
+			});
+
+			const frame = arrange(
+				years.map((year) => year.want),
+				slot.w,
+				slot.h - HEAD,
+				strait
+			);
+			years.forEach(({ year }, k) => {
+				const at = frame[k];
+				const ix = cx + sign * (at.x - slot.w / 2);
+				const iy = top + HEAD + at.y;
+				groups.push({
+					key: `${group.key}/${year.key}`,
+					level: 'year',
+					label: year.label,
+					x: ix * cell,
+					y: iy * cell
+				});
+				// An island in one of the season's own odd rows runs back again.
+				fillIsland(year.items, ix, iy, at.w, at.h, at.row % 2 === 0 ? sign : -sign);
+			});
+		}
 	});
 
-	const band = (of: Year | Season, start: number, size: number): Band => ({
-		key: of.key,
-		label: of.label,
-		start: start * cell,
-		end: (start + size) * cell
-	});
-	return {
-		width: (sum(widths) + water) * cell,
-		height: (sum(heights) + rowCount * channel) * cell,
-		cell,
-		placed,
-		years: calendar.years.map((year, i) => band(year, lefts[i], widths[i])),
-		seasons: calendar.seasons.map((season, i) => band(season, tops[i], heights[i]))
-	};
+	return { width: cols * cell, height: height * cell, cell, placed, groups };
 }
 
 /**
@@ -704,50 +939,4 @@ export function thinningStarts(rooms: Iterable<number>, viewH: number): number {
 	let least = Infinity;
 	for (const r of rooms) if (r < least) least = r;
 	return Number.isFinite(least) && least > 0 ? roomNeeded(1, viewH) / least : 0;
-}
-
-/** Where a band's mark sits on screen (see `placeMark`). */
-export type MarkPlace = {
-	/** The mark's center along the band's axis, in screen px from the screen's center. */
-	at: number;
-	/** How much longer the band's stretch in view is than the mark (screen px); below 0 it doesn't fit. */
-	room: number;
-	/** Whether the lens, at the screen's center, is over the band. */
-	current: boolean;
-};
-
-/**
- * Where a year's or a season's mark goes along the screen's edge: at the
- * middle of the stretch of its band in view. So a band filling the screen is
- * named at the middle of the edge, over the lens; two bands sharing the screen
- * are each named over their own part; and a band leaving the screen takes its
- * name with it, never beyond its end. Null when none of the band is in view.
- *
- * Along one axis: `cam` is the camera's coordinate on it and `size` the
- * world's size along it (world px); `lo` and `hi` are the stretch of the screen
- * the marks may use and `length` is the mark's own length (screen px, from the
- * screen's center). A band may run over the seam, so of its copies the one
- * most in view is taken.
- */
-export function placeMark(
-	band: Band,
-	cam: number,
-	size: number,
-	zoom: number,
-	lo: number,
-	hi: number,
-	length: number
-): MarkPlace | null {
-	const center = wrapDelta((band.start + band.end) / 2 - cam, size);
-	const reach = (band.end - band.start) / 2;
-	let best: MarkPlace | null = null;
-	for (const copy of [center - size, center, center + size]) {
-		const start = Math.max(lo, (copy - reach) * zoom);
-		const end = Math.min(hi, (copy + reach) * zoom);
-		if (end <= start) continue;
-		const room = end - start - length;
-		if (best && room <= best.room) continue;
-		best = { at: (start + end) / 2, room, current: Math.abs(copy) <= reach };
-	}
-	return best;
 }

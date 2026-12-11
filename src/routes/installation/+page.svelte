@@ -5,12 +5,12 @@
 	the last touch the lens rests, and the field goes back to a wash of the
 	archive floating by, with nothing drawn into focus.
 
-	The archive floats as a calendar: a column for each year and, within it, a
-	row for each season, so drifting along a row is seeing what was happening at
-	that time of year, year after year (see #lib/installation/field). The year
-	in view is named along the top edge and the season down the left, each mark
-	held in view while any of its year or season is, and lit while the lens is
-	over it.
+	The archive floats as archipelagos, one per season, each gathering that
+	season from every year; within one, each year is an island of its own, the
+	years in date order. A bubble at the head of each archipelago names its
+	season ("Winter"), and a smaller one at the center of each island its year
+	("2024", or "2023–24" for a winter), so the drift keeps a sense of when you
+	are. Zoomed out, the years' names step aside, and the seasons' stay.
 
 	An image set floats as a pile of its prints, as on /images, and an artefact
 	as a pile of its pages. Drawn into the lens, a pile fans out and lays every
@@ -69,10 +69,9 @@
 		thinningRoom,
 		thinningStarts,
 		widestZoom,
-		placeMark,
 		reshaped,
-		type Band,
 		type FieldItem,
+		type Group,
 		type Placed,
 		type World
 	} from '#lib/installation/field.ts';
@@ -147,12 +146,19 @@
 	 * clear over this last stretch, once it has already shrunk to a speck.
 	 */
 	const LOD_CLEAR = 0.2;
-	/** How far the year and season marks sit in from the screen's edges (px). */
-	const MARK_EDGE = 16;
-	/** The least space kept between a mark and the screen's edge or the other axis's marks (px). */
-	const MARK_GAP = 12;
-	/** How quickly a mark lights up, or dims, as the lens comes over its band or leaves it, per second. */
-	const MARK_RATE = 4;
+	/**
+	 * A bubble's type size, as a share of a layout cell at zoom 1: a season's
+	 * larger than a year's, so it reads as the heading it is.
+	 */
+	const BUBBLE_FONT: Record<Group['level'], number> = { season: 0.32, year: 0.2 };
+	/**
+	 * The smallest type (px) a bubble is drawn at. A year's steps aside below
+	 * it; a season's stays at it, so however far out the field is zoomed, the
+	 * seasons are still named. Its head is two cells tall and the channels
+	 * either side of it two cells wide, so even at the widest zoom there is
+	 * water enough for it.
+	 */
+	const BUBBLE_MIN_FONT = 13;
 	/** The farthest a trackpad's ctrl-wheel step may zoom at once (as wheel px). */
 	const WHEEL_STEP = 50;
 
@@ -262,16 +268,12 @@
 	 */
 	let measurer: HTMLElement | null = null;
 	const MEASURE_WIDTH = 1000;
-	/** Each year's and season's mark, by `markKey`. */
+	/** Each season's and year's bubble, by its group's key. */
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read by the frame loop, never rendered
-	const marks = new Map<string, HTMLElement>();
-	/**
-	 * Each mark's size on screen, measured when first drawn (and again after a
-	 * resize, or once the fonts have loaded, since its type depends on both),
-	 * and how lit it is, 0..1.
-	 */
+	const bubbles = new Map<string, HTMLElement>();
+	/** Each bubble's level of detail, as the items': wanted, how far in, and its type size. */
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read by the frame loop, never rendered
-	const markState = new Map<string, { width: number; height: number; lit: number }>();
+	const bubbleState = new Map<string, { wanted: boolean; presence: number; font: number }>();
 	let lens: HTMLElement | undefined = $state();
 	let captionEl: HTMLElement | undefined = $state();
 
@@ -286,16 +288,13 @@
 		};
 	}
 
-	/** A mark's key: a year and a season never share one, though their bands' keys might. */
-	const markKey = (axis: 'year' | 'season', band: Band) => `${axis} ${band.key}`;
-
-	/** Registers a year's or a season's mark for the frame loop to place. */
-	function trackMark(key: string) {
+	/** Registers a season's or year's bubble for the frame loop to place. */
+	function trackBubble(key: string) {
 		return (node: HTMLElement) => {
-			marks.set(key, node);
+			bubbles.set(key, node);
 			return () => {
-				marks.delete(key);
-				markState.delete(key);
+				bubbles.delete(key);
+				bubbleState.delete(key);
 			};
 		};
 	}
@@ -347,11 +346,6 @@
 		const count = fanOf(item).prints.length;
 		const drawn = whole ? count : Math.min(PILED, count);
 		return Array.from({ length: drawn }, (_, k) => drawn - 1 - k);
-	}
-
-	/** Forgets the marks' sizes, so they are measured again when next drawn. */
-	function remeasureMarks() {
-		for (const state of markState.values()) state.width = state.height = 0;
 	}
 
 	/** Eases a presence (0..1) for drawing, so a fade starts and lands gently. */
@@ -505,6 +499,8 @@
 		let fpsSince = last;
 
 		const now = () => performance.now() / 1000;
+		/** Where a bubble is in its bob, 0..1: fixed by its place, so bubbles don't bob in step. */
+		const bubblePhase = (group: Group) => ((group.x * 7 + group.y * 13) / (world?.cell ?? 1)) % 1;
 
 		const config = readRelayConfig(page.url.searchParams, PUBLIC_INSTALLATION_RELAY_URL);
 		relayConfig = config;
@@ -806,76 +802,49 @@
 				element.style.zIndex = isBest ? '3' : entry.focus > 0 ? '2' : '1';
 			}
 
-			// The calendar's marks: each year named along the top edge and each
-			// season down the left. Each is held in view while any of its band is
-			// (see placeMark), fades as the stretch of its band in view grows too
-			// short to hold it, and is lit while the lens is over its band. They are
-			// set in screen px rather than with the zoom, so however far out the
-			// field is, they can be read. They dim while a bloom holds the eye.
-			const measured = (key: string, element: HTMLElement) => {
-				let state = markState.get(key);
-				if (!state) {
-					state = { width: 0, height: 0, lit: 0 };
-					markState.set(key, state);
+			// The season and year bubbles ride the water with the items, part around
+			// a bloom like them, and fade a little while one is open, so it holds
+			// the eye. A bubble is sized with the zoom, so it keeps to the clear
+			// water the layout leaves for it, and steps aside (fading, like the
+			// items) once its name would be too small to read. A season's never
+			// does: it keeps to the smallest readable size instead.
+			for (const group of w.groups) {
+				const element = bubbles.get(group.key);
+				if (!element) continue;
+				const natural = w.cell * BUBBLE_FONT[group.level] * zoom;
+				const bubbleFont = group.level === 'season' ? Math.max(natural, BUBBLE_MIN_FONT) : natural;
+				const state = bubbleState.get(group.key) ?? { wanted: false, presence: 0, font: 0 };
+				bubbleState.set(group.key, state);
+				state.wanted = bubbleFont >= BUBBLE_MIN_FONT * (state.wanted ? 1 - HYSTERESIS : 1);
+				state.presence = step(state.presence, state.wanted);
+				const offset = offsetFrom(sim.cam, group, w);
+				let x = offset.x * zoom;
+				let y = offset.y * zoom;
+				if (state.presence === 0 || Math.abs(x) > halfW || Math.abs(y) > halfH) {
+					element.style.visibility = 'hidden';
+					continue;
 				}
-				if (!state.width) {
-					state.width = element.offsetWidth;
-					state.height = element.offsetHeight;
-				}
-				return state;
-			};
-			// The top-left corner is shared: the years start right of the season
-			// marks, and the seasons below the year marks.
-			let seasonsWide = 0;
-			let yearsTall = 0;
-			for (const band of w.seasons) {
-				const element = marks.get(markKey('season', band));
-				if (element)
-					seasonsWide = Math.max(seasonsWide, measured(markKey('season', band), element).width);
-			}
-			for (const band of w.years) {
-				const element = marks.get(markKey('year', band));
-				if (element)
-					yearsTall = Math.max(yearsTall, measured(markKey('year', band), element).height);
-			}
-			const settle = 1 - Math.exp(-Math.max(dt, 0) * MARK_RATE);
-			const markDim = 1 - 0.5 * bloomAmount;
-			const markCam = sim.cam;
-			const drawMarks = (axis: 'year' | 'season') => {
-				const alongX = axis === 'year';
-				const span = alongX ? viewW : viewH;
-				const lo = -span / 2 + MARK_EDGE + (alongX ? seasonsWide : yearsTall) + MARK_GAP;
-				const hi = span / 2 - MARK_EDGE;
-				for (const band of alongX ? w.years : w.seasons) {
-					const key = markKey(axis, band);
-					const element = marks.get(key);
-					const state = markState.get(key);
-					if (!element || !state) continue;
-					const length = alongX ? state.width : state.height;
-					const place = placeMark(
-						band,
-						alongX ? markCam.x : markCam.y,
-						alongX ? w.width : w.height,
-						zoom,
-						lo,
-						hi,
-						length + MARK_GAP
+				if (best) {
+					const push = parting(
+						{ x: x - best.x, y: y - best.y },
+						reachPlus(w.cell * zoom * 0.7),
+						bloomAmount
 					);
-					state.lit += ((place?.current ? 1 : 0) - state.lit) * settle;
-					const fit = place ? smoothstep(0, length * 0.5, place.room) : 0;
-					if (!place || fit === 0) {
-						element.style.visibility = 'hidden';
-						continue;
-					}
-					const x = alongX ? viewW / 2 + place.at : MARK_EDGE + state.width / 2;
-					const y = alongX ? MARK_EDGE + state.height / 2 : viewH / 2 + place.at;
-					element.style.visibility = 'visible';
-					element.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-					element.style.opacity = String(fit * (0.5 + 0.5 * state.lit) * markDim);
+					x += push.x;
+					y += push.y;
 				}
-			};
-			drawMarks('year');
-			drawMarks('season');
+				y += Math.sin((t / 8 + bubblePhase(group)) * Math.PI * 2) * 4;
+				// Set as type, not scaled, so the name stays crisp; only when it has
+				// changed enough to matter, as with the items' sizes.
+				if (Math.abs(bubbleFont / state.font - 1) > (sim.zooming ? 0.08 : 0.002)) {
+					state.font = bubbleFont;
+					element.style.fontSize = `${bubbleFont}px`;
+				}
+				const shown = ease(state.presence);
+				element.style.visibility = 'visible';
+				element.style.transform = `translate3d(${viewW / 2 + x}px, ${viewH / 2 + y}px, 0) scale(${(bubbleFont / state.font) * dwindle(shown)})`;
+				element.style.opacity = String(0.92 * (1 - 0.6 * bloomAmount) * solidity(state.presence));
+			}
 
 			if (lens) lens.style.opacity = String(0.6 * lensAt * (1 - Math.min(1, bloomAmount * 1.4)));
 
@@ -908,14 +877,8 @@
 		const onResize = () => {
 			viewW = window.innerWidth;
 			viewH = window.innerHeight;
-			remeasureMarks();
 			fitZoom();
 		};
-		// The marks' type is a webfont: measured before it loads, they'd be
-		// measured at the fallback's size.
-		void document.fonts?.ready.then(() => {
-			if (!disposed) remeasureMarks();
-		});
 
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key === 'd') overlay = !overlay;
@@ -1028,7 +991,12 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="stream" class:operating={overlay || unconfigured} aria-label="Archive Stream">
+<div
+	class="stream"
+	class:operating={overlay || unconfigured}
+	aria-label="Archive Stream"
+	style:--cell={world ? `${world.cell}px` : undefined}
+>
 	<div
 		class="lens"
 		bind:this={lens}
@@ -1037,14 +1005,14 @@
 		aria-hidden="true"
 	></div>
 
-	{#each world?.years ?? [] as band (band.key)}
-		<div class="mark year" style:visibility="hidden" {@attach trackMark(markKey('year', band))}>
-			{band.label}
-		</div>
-	{/each}
-	{#each world?.seasons ?? [] as band (band.key)}
-		<div class="mark season" style:visibility="hidden" {@attach trackMark(markKey('season', band))}>
-			{band.label}
+	{#each world?.groups ?? [] as group (group.key)}
+		<div
+			class="bubble"
+			class:season={group.level === 'season'}
+			style:visibility="hidden"
+			{@attach trackBubble(group.key)}
+		>
+			{group.label}
 		</div>
 	{/each}
 
@@ -1496,18 +1464,21 @@
 		mask-image: linear-gradient(to bottom, #000 calc(100% - 2.6em), transparent);
 	}
 
-	/* A year's name along the top edge, or a season's down the left (placed by
-	   the frame loop). Set in screen px, not with the zoom, so it can be read
-	   however far out the field is. */
-	.mark {
+	/* A year's name, at the center of its island, or a season's, at the head
+	   of its archipelago. Sized by the layout's cell, so it fits the clear
+	   water the layout keeps for it on any projector: a year's three cells
+	   wide and one tall, a season's a band two cells tall across its whole
+	   width. The frame loop sets the size it is drawn at; these match it at
+	   zoom 1 (see BUBBLE_FONT). */
+	.bubble {
 		position: absolute;
 		left: 0;
 		top: 0;
 		translate: -50% -50%;
-		will-change: transform, opacity;
-		padding: 0.25em 0.75em;
+		will-change: transform;
+		padding: 0.3em 0.8em;
 		font-family: var(--font-friendly);
-		font-size: clamp(1rem, 2.6vh, 2.4rem);
+		font-size: calc(var(--cell) * 0.2);
 		line-height: 1.1;
 		white-space: nowrap;
 		color: oklch(0.32 0.04 250);
@@ -1517,8 +1488,16 @@
 		pointer-events: none;
 		z-index: 2;
 	}
-	.mark.year {
-		font-variant-numeric: tabular-nums;
+	/* A season's name heads the years under it, so it is set apart from theirs:
+	   larger, bolder, and dark on the water where theirs are light. */
+	.bubble.season {
+		padding: 0.25em 0.9em;
+		font-size: calc(var(--cell) * 0.32);
+		font-weight: 600;
+		letter-spacing: 0.02em;
+		color: oklch(0.97 0.012 90);
+		background: oklch(0.34 0.05 250 / 0.9);
+		box-shadow: 0 0.1em 0.8em oklch(0.3 0.04 250 / 0.22);
 	}
 
 	.caption {
