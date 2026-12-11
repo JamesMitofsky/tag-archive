@@ -21,8 +21,9 @@
 		{ href: '/events', label: 'Events', src: '/drawing/icons/events.webp', text: 'Events' },
 		{ href: '/images', label: 'Images', src: '/drawing/icons/images.webp', text: 'Images' },
 		{ href: '/music', label: 'Music', src: '/drawing/icons/music.webp', text: 'Music' }
-		// Sign-in lives at /keeper, deliberately unlinked: only admins sign in, and
-		// they keep its door link (see #lib/access/door.server).
+		// Sign-in lives at /keeper and /gazer, both deliberately unlinked (see
+		// #lib/signInDoors): keepers keep the door link (#lib/access/door.server),
+		// and a gazer is sent theirs when an admin makes the account.
 	];
 
 	let { links = ARCHIVE_LINKS }: { links?: NavLink[] } = $props();

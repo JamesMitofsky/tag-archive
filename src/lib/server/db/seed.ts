@@ -52,8 +52,8 @@ const users: (typeof user.$inferInsert)[] = [
 	},
 	{
 		id: 'seed-listener',
-		name: 'Test Listener',
-		email: 'listener@test.com',
+		name: 'Test Gazer',
+		email: 'gazer@test.com',
 		emailVerified: true,
 		role: 'listener'
 	}

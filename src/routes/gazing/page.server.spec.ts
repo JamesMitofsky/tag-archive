@@ -66,7 +66,7 @@ async function run(locals: object) {
 
 const lena = { listener: { id: 'lena', email: 'l@test', role: 'listener' } };
 
-describe('/listening', () => {
+describe('/gazing', () => {
 	it('shows a listener their artefacts alone, with only what a card draws', async () => {
 		const { data, headers } = await run(lena);
 		expect(headers['cache-control']).toBe('private, no-store');
@@ -103,11 +103,11 @@ describe('/listening', () => {
 		const as = (id: string) => ({ listener: { id, email: `${id}@test`, role: 'listener' } });
 		expect((await run(as('lou'))).thrown).toMatchObject({
 			status: 303,
-			location: '/listening/music'
+			location: '/gazing/music'
 		});
 		expect((await run(as('wren'))).thrown).toMatchObject({
 			status: 303,
-			location: '/listening/meditation-walk'
+			location: '/gazing/meditation-walk'
 		});
 		const { data, headers } = await run(as('nia'));
 		expect(data?.artefacts).toEqual([]);

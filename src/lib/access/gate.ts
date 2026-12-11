@@ -25,10 +25,12 @@ import { carriesKey, UNLOCK_PATH } from './key.server.js';
 import { opensSite, type Pass } from './pass.js';
 import {
 	CONTRIBUTE_PATH,
+	GAZER_PATH,
 	isUnder,
 	KEEPER_PATH,
 	LISTENER_PATH,
 	LOCKED_PATH,
+	MOVED_LISTENER_PATH,
 	PRESENCE_PATH
 } from './paths.js';
 
@@ -49,6 +51,10 @@ const OPEN_EXACT = new Set([
 	// The keeper tools beneath it are open at the gate too (OPEN_PREFIXES) but
 	// guarded by session in hooks.server.ts (see #lib/server/keeperGuard).
 	KEEPER_PATH,
+	// The gazer sign-in page, open for the same reason as the keeper's: a gazer
+	// signs in from far away, without a pass, and it too shows nothing from the
+	// archive until a one-time code signs an existing account in.
+	GAZER_PATH,
 	// The presence beat. Open here for the same reason as /keeper/ below: a
 	// signed-in keeper whose pass has lapsed must reach SvelteKit, where their
 	// session mints a new one. The route itself answers 401 to anyone without a
@@ -84,7 +90,25 @@ export function routePath(pathname: string): string {
 
 export function isOpenPath(pathname: string): boolean {
 	const route = routePath(pathname);
-	return OPEN_EXACT.has(route) || OPEN_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+	return (
+		OPEN_EXACT.has(route) ||
+		OPEN_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
+		// Only ever answered with a redirect to where it moved (`movedPath`).
+		isUnder(route, MOVED_LISTENER_PATH)
+	);
+}
+
+/**
+ * Where a request for a gazer's old pages (MOVED_LISTENER_PATH) now belongs:
+ * the same page under LISTENER_PATH, with its query string, so an old link or
+ * bookmark still lands where it meant to. Null for any other path.
+ * `hooks.server.ts` answers these before anything else, so the gate opens them
+ * (`isOpenPath`) knowing they show nothing.
+ */
+export function movedPath(url: { pathname: string; search: string }): string | null {
+	const { pathname, search } = url;
+	if (!isUnder(routePath(pathname), MOVED_LISTENER_PATH)) return null;
+	return LISTENER_PATH + pathname.slice(MOVED_LISTENER_PATH.length) + search;
 }
 
 /**
@@ -92,12 +116,12 @@ export function isOpenPath(pathname: string): boolean {
  * #lib/roles): their own pages, with their client-side data loads, one for
  * each kind of thing an admin can give them (#lib/listening):
  *
- *   /listening                      their artefacts
- *   /listening/music                their albums
- *   /listening/music/<id>           one album's player
- *   /listening/meditation-walk      the walk
+ *   /gazing                  their artefacts
+ *   /gazing/music            their albums
+ *   /gazing/music/<id>       one album's player
+ *   /gazing/meditation-walk  the walk
  *
- * Named one by one, not everything under /listening, so that a page added
+ * Named one by one, not everything under /gazing, so that a page added
  * there later stays shut to a listener until it is added here too. Which
  * artefacts, albums and walk a listener sees on these pages is settled by each
  * page's load, by their session, which only SvelteKit can read

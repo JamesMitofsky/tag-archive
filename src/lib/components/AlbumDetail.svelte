@@ -1,6 +1,6 @@
 <!--
 	One album's player and what is known about it: what `/music/[id]` and a
-	listener's (`/listening/music/[id]`) both draw once they hold the album.
+	listener's (`/gazing/music/[id]`) both draw once they hold the album.
 -->
 <script lang="ts">
 	import AlbumPlayer from '#lib/components/AlbumPlayer.svelte';

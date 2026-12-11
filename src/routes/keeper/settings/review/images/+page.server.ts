@@ -10,7 +10,7 @@ const THUMBNAILS = 8;
 export const load: PageServerLoad = async ({ locals }) => {
 	// Admin-only review tool; bounce everyone else back to settings.
 	if (!locals.user) throw redirect(303, '/keeper');
-	if (locals.user.role !== 'admin') throw redirect(303, '/keeper/settings');
+	if (locals.user.role !== 'admin') throw redirect(303, '/keeper');
 
 	// Only what a card shows: the photographs' metadata and originals are read
 	// on the set's own page, one set at a time.

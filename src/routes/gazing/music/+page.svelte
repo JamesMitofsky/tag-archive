@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { PublicAlbum } from '#lib/albums/types.ts';
-	import { listenerPaths } from '#lib/listening.ts';
 	import { filterAlbums } from '#lib/search.ts';
 	import AlbumCard from '#lib/components/AlbumCard.svelte';
 	import CardCloud from '#lib/components/CardCloud.svelte';
@@ -14,7 +13,7 @@
 </script>
 
 <svelte:head>
-	<title>Music · Listening · TAG Archive</title>
+	<title>Music · Gazing · TAG Archive</title>
 </svelte:head>
 
 <CardCloud
@@ -38,5 +37,5 @@
 {/snippet}
 
 {#snippet sheet(item: PublicAlbum, isOpen: boolean)}
-	<AlbumCard {item} {isOpen} href="{listenerPaths.music}/{item.id}" />
+	<AlbumCard {item} {isOpen} />
 {/snippet}

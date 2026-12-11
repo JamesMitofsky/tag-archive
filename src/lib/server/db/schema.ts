@@ -573,8 +573,8 @@ export const remoteKey = sqliteTable(
 
 /**
  * The artefacts a listener's account may view (see #lib/roles): one row per
- * account and artefact, chosen by an admin at Settings → Accounts. A listener
- * who never tapped the Cube sees these and nothing else, on /listening; a row
+ * account and artefact, chosen by an admin at Admin → Accounts. A listener
+ * who never tapped the Cube sees these and nothing else, on /gazing; a row
  * whose artefact is still a proposed addition stays hidden there until vetted.
  * Rows outlive a change of role, so an account made a listener again finds its
  * choices where they were, and go with the account or the artefact.
@@ -598,7 +598,7 @@ export const listenerArtefact = sqliteTable(
 
 /**
  * The albums a listener's account may hear, one row per account and album,
- * chosen beside its artefacts at Settings → Accounts (see `listenerArtefact`,
+ * chosen beside its artefacts at Admin → Accounts (see `listenerArtefact`,
  * whose rules these follow: a row for an album still awaiting review stays
  * hidden until vetted, and rows go with the account or the album).
  */
@@ -631,6 +631,23 @@ export const listenerWalk = sqliteTable('listener_walk', {
 		.references(() => user.id, { onDelete: 'cascade' }),
 	...auditColumns()
 });
+
+/**
+ * The Cloud Keeper's Code (/keeper/settings/code): the one document for admins
+ * alone, as Markdown, written and revised on its page. It is kept here rather
+ * than in the repository because the repository is public, and the code is
+ * not. One row only, which the CHECK holds to `id` 1; `updated_at` and
+ * `updated_by` say who last changed it.
+ */
+export const keeperCode = sqliteTable(
+	'keeper_code',
+	{
+		id: integer('id').primaryKey(),
+		markdown: text('markdown').notNull(),
+		...auditColumns()
+	},
+	(t) => [check('keeper_code_single_row_check', sql`${t.id} = 1`)]
+);
 
 // Relations power `db.query` relational loads.
 export const seriesRelations = relations(series, ({ many }) => ({

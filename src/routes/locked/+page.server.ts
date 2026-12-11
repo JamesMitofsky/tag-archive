@@ -9,7 +9,7 @@ import type { PageServerLoad } from './$types';
 // when the middleware, which cannot see the session, got there first.
 //
 // The session decides that, never a listener's pass alone: someone who signed
-// out still holds one until it lapses, and /listening sends them back here.
+// out still holds one until it lapses, and /gazing sends them back here.
 export const load: PageServerLoad = ({ locals }) => {
 	if (locals.pass) throw redirect(303, '/');
 	if (locals.listener) throw redirect(303, LISTENER_PATH);

@@ -3,13 +3,9 @@
 	meditation's chapters. One <audio> element plays every track in turn; the
 	list underneath doubles as the playlist. The page supplies the tracks and
 	the words; this owns playback, resuming, the lock-screen controls and the
-	keyboard. Mount it once per tracklist (key it on the album): the tracks are
-	read when it mounts.
-
-	The element's `src` is set imperatively (see `load`) rather than bound to the
-	current index. iOS Safari only lets `play()` start audio synchronously inside
-	the tap that asked for it, and a reactive `src` would not land until after the
-	next flush — too late, so the tap would play the PREVIOUS track or nothing.
+	keyboard (the playing itself lives in #lib/albums/playback, shared with the
+	record on an album's card). Mount it once per tracklist (key it on the
+	album): the tracks are read when it mounts.
 -->
 <script module lang="ts">
 	/** One track as the player reads it. */
@@ -40,7 +36,9 @@
 	import ClockCounterClockwiseIcon from 'phosphor-svelte/lib/ClockCounterClockwiseIcon';
 	import ClockClockwiseIcon from 'phosphor-svelte/lib/ClockClockwiseIcon';
 	import BirdIcon from 'phosphor-svelte/lib/BirdIcon';
+	import Equalizer from '#lib/components/Equalizer.svelte';
 	import { formatClock, formatTotal, totalDuration } from '#lib/albums/format.ts';
+	import { Playback, SKIP_SECONDS } from '#lib/albums/playback.svelte.ts';
 
 	let {
 		title,
@@ -66,233 +64,30 @@
 	// Read once, at mount (see the header comment).
 	const tracks = untrack(() => givenTracks);
 
-	const SKIP_SECONDS = 15;
 	const unitName = $derived(unit === 'chapter' ? 'Chapter' : 'Track');
 	const listName = $derived(unit === 'chapter' ? 'Chapters' : 'Tracks');
 
-	let audio: HTMLAudioElement;
+	const playback = untrack(
+		() =>
+			new Playback({
+				tracks,
+				storageKey,
+				title,
+				artist,
+				unitName: unit === 'chapter' ? 'Chapter' : 'Track'
+			})
+	);
 
-	let index = $state(0);
-	let currentTime = $state(0);
-	let duration = $state(0);
-	let paused = $state(true);
-	let loadError = $state(false);
 	// Value under the thumb while the seek bar is being dragged. Held separately so
 	// `timeupdate` does not yank the thumb back mid-drag.
 	let scrub = $state<number | null>(null);
-	// Per-track lengths for the list: those the archive already knows, the rest
-	// probed from each file's metadata.
-	let durations = $state<(number | null)[]>(tracks.map((t) => t.duration ?? null));
-	// Restored position to apply once the restored track's metadata is in.
-	let resumeAt: number | null = null;
 
-	const track = $derived(tracks[index]);
-	const shownTime = $derived(scrub ?? currentTime);
-	const total = $derived(totalDuration(durations));
-
-	/** Point the player at track `i`. `autoplay` must be called from a user
-	 *  gesture (or from `ended`, once playback has already been unlocked). */
-	function load(i: number, { autoplay = false, at = 0 } = {}) {
-		index = i;
-		loadError = false;
-		resumeAt = at > 0 ? at : null;
-		audio.src = tracks[i].url;
-		if (autoplay) play();
-		updateMediaSession();
-		save();
-	}
-
-	function play() {
-		// A rejected play() is either autoplay policy (nothing to do — the button
-		// still reads "play") or a load failure, which `error` reports separately.
-		audio.play().catch(() => {});
-	}
-
-	function toggle() {
-		if (audio.paused) play();
-		else audio.pause();
-	}
-
-	function seekTo(t: number) {
-		if (!Number.isFinite(audio.duration)) return;
-		audio.currentTime = Math.min(Math.max(0, t), audio.duration);
-	}
-
-	const skip = (delta: number) => seekTo(audio.currentTime + delta);
-
-	function previous() {
-		// Standard player behavior: a few seconds in, "previous" restarts the
-		// track; only right at the start does it step back a track.
-		if (audio.currentTime > 3 || index === 0) seekTo(0);
-		else load(index - 1, { autoplay: !audio.paused });
-	}
-
-	function next() {
-		if (index < tracks.length - 1) load(index + 1, { autoplay: !audio.paused });
-	}
-
-	function onEnded() {
-		if (index < tracks.length - 1) load(index + 1, { autoplay: true });
-	}
-
-	function onLoadedMetadata() {
-		// The file's own length beats a stored one: it is what the seek bar spans.
-		if (Number.isFinite(audio.duration)) durations[index] = audio.duration;
-		if (resumeAt != null) {
-			seekTo(resumeAt);
-			resumeAt = null;
-		}
-	}
-
-	// --- Resume where the listener left off ------------------------------------
-
-	let lastSaved = 0;
-
-	function save() {
-		try {
-			localStorage.setItem(
-				storageKey,
-				// Until a restored position has been applied, the element still reads 0;
-				// saving that would throw the listener's place away.
-				JSON.stringify({
-					index,
-					key: tracks[index]?.key,
-					time: resumeAt ?? audio?.currentTime ?? 0
-				})
-			);
-		} catch {
-			// Private mode / storage blocked: resuming is a convenience, not a need.
-		}
-	}
-
-	/**
-	 * The saved place, if it still names a track here. Found by the track's key
-	 * first, so a place saved before tracks were added, removed or reordered
-	 * still lands on the same track; by bare index only when no key was saved.
-	 */
-	function restore(): { index: number; time: number } | null {
-		try {
-			const raw = localStorage.getItem(storageKey);
-			if (!raw) return null;
-			const saved = JSON.parse(raw);
-			if (!Number.isFinite(saved?.time)) return null;
-			if (saved.key !== undefined) {
-				const found = tracks.findIndex((t) => t.key === saved.key);
-				return found >= 0 ? { index: found, time: saved.time } : null;
-			}
-			if (Number.isInteger(saved.index) && saved.index >= 0 && saved.index < tracks.length) {
-				return { index: saved.index, time: saved.time };
-			}
-		} catch {
-			// Unreadable or corrupt: start from the beginning.
-		}
-		return null;
-	}
-
-	function onTimeUpdate() {
-		const now = Date.now();
-		if (now - lastSaved > 5000) {
-			lastSaved = now;
-			save();
-		}
-		updatePositionState();
-	}
-
-	// --- Lock screen / headphone controls --------------------------------------
-
-	function updateMediaSession() {
-		if (!('mediaSession' in navigator)) return;
-		navigator.mediaSession.metadata = new MediaMetadata({
-			title: tracks[index].title,
-			artist: artist || title,
-			// With an artist, the album is the title; without, the title already
-			// stands in as the artist, so say where in it this is.
-			album: artist ? title : `${unitName} ${tracks[index].number} of ${tracks.length}`
-		});
-	}
-
-	function updatePositionState() {
-		if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
-		if (!Number.isFinite(audio.duration)) return;
-		try {
-			navigator.mediaSession.setPositionState({
-				duration: audio.duration,
-				position: Math.min(audio.currentTime, audio.duration),
-				playbackRate: audio.playbackRate
-			});
-		} catch {
-			// Throws on transiently inconsistent values mid-seek; the next tick fixes it.
-		}
-	}
-
-	function registerMediaSession() {
-		if (!('mediaSession' in navigator)) return;
-		const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
-			['play', play],
-			['pause', () => audio.pause()],
-			['previoustrack', previous],
-			['nexttrack', next],
-			['seekbackward', (d) => skip(-(d.seekOffset ?? SKIP_SECONDS))],
-			['seekforward', (d) => skip(d.seekOffset ?? SKIP_SECONDS)],
-			['seekto', (d) => d.seekTime != null && seekTo(d.seekTime)]
-		];
-		for (const [action, handler] of handlers) {
-			try {
-				navigator.mediaSession.setActionHandler(action, handler);
-			} catch {
-				// Older browsers reject actions they do not know; skip those.
-			}
-		}
-		return () => {
-			for (const [action] of handlers) {
-				try {
-					navigator.mediaSession.setActionHandler(action, null);
-				} catch {
-					// Same as above.
-				}
-			}
-		};
-	}
-
-	// --- Track lengths for the list ---------------------------------------------
-
-	/** Read each unknown track's duration from its metadata (a small range
-	 *  request per file, not the whole file), a few at a time so playback is not
-	 *  starved. */
-	function probeDurations() {
-		let cancelled = false;
-		const probes: HTMLAudioElement[] = [];
-		const queue = tracks.map((_, i) => i).filter((i) => durations[i] == null);
-
-		const worker = async () => {
-			for (let i = queue.shift(); i != null && !cancelled; i = queue.shift()) {
-				if (durations[i] != null) continue;
-				const probe = new Audio();
-				probes.push(probe);
-				probe.preload = 'metadata';
-				await new Promise<void>((resolve) => {
-					probe.onloadedmetadata = () => {
-						if (!cancelled && Number.isFinite(probe.duration)) durations[i] = probe.duration;
-						resolve();
-					};
-					probe.onerror = () => resolve();
-					probe.src = tracks[i].url;
-				});
-				// Release the connection; an idle element can keep its socket open.
-				probe.removeAttribute('src');
-				probe.load();
-			}
-		};
-
-		void Promise.all([worker(), worker(), worker()]);
-		return () => {
-			cancelled = true;
-			for (const probe of probes) {
-				probe.removeAttribute('src');
-				probe.load();
-			}
-		};
-	}
+	const index = $derived(playback.index);
+	const duration = $derived(playback.duration);
+	const paused = $derived(playback.paused);
+	const track = $derived(tracks[playback.index]);
+	const shownTime = $derived(scrub ?? playback.currentTime);
+	const total = $derived(totalDuration(playback.durations));
 
 	// --- Keyboard ---------------------------------------------------------------
 
@@ -303,46 +98,17 @@
 		const target = e.target as HTMLElement;
 		if (target.closest('button, input, textarea, select, a, [contenteditable]')) return;
 
-		if (e.key === ' ' || e.key === 'k') toggle();
-		else if (e.key === 'ArrowLeft' || e.key === 'j') skip(-SKIP_SECONDS);
-		else if (e.key === 'ArrowRight' || e.key === 'l') skip(SKIP_SECONDS);
+		if (e.key === ' ' || e.key === 'k') playback.toggle();
+		else if (e.key === 'ArrowLeft' || e.key === 'j') playback.skip(-SKIP_SECONDS);
+		else if (e.key === 'ArrowRight' || e.key === 'l') playback.skip(SKIP_SECONDS);
 		else return;
 		e.preventDefault();
 	}
 
-	onMount(() => {
-		if (tracks.length === 0) return;
-		const saved = restore();
-		load(saved?.index ?? 0, { at: saved?.time ?? 0 });
-
-		const unregister = registerMediaSession();
-		const stopProbing = probeDurations();
-		window.addEventListener('pagehide', save);
-
-		return () => {
-			save();
-			audio.pause();
-			unregister?.();
-			stopProbing();
-			window.removeEventListener('pagehide', save);
-		};
-	});
+	onMount(() => playback.start());
 </script>
 
 <svelte:window onkeydown={onKeydown} />
-
-<audio
-	bind:this={audio}
-	bind:currentTime
-	bind:duration
-	bind:paused
-	preload="metadata"
-	onloadedmetadata={onLoadedMetadata}
-	ontimeupdate={onTimeUpdate}
-	onended={onEnded}
-	onpause={save}
-	onerror={() => (loadError = true)}
-></audio>
 
 <!-- Marks the interludes. Callers place it: the list hangs it left of the
      title, the player sets it inline in the track line. -->
@@ -383,7 +149,7 @@
 				{track.title}
 			</h2>
 
-			{#if loadError}
+			{#if playback.loadError}
 				<p role="alert" class="mt-3 text-sm text-gray-700">
 					This {unitName.toLowerCase()} could not be loaded. Check your connection, or try another.
 				</p>
@@ -402,7 +168,7 @@
 					disabled={!duration}
 					oninput={(e) => (scrub = e.currentTarget.valueAsNumber)}
 					onchange={(e) => {
-						seekTo(e.currentTarget.valueAsNumber);
+						playback.seekTo(e.currentTarget.valueAsNumber);
 						scrub = null;
 					}}
 					style="--progress: {duration ? (shownTime / duration) * 100 : 0}%"
@@ -418,7 +184,7 @@
 			<div class="mt-4 flex items-center justify-between">
 				<button
 					type="button"
-					onclick={previous}
+					onclick={() => playback.previous()}
 					aria-label="Previous {unitName.toLowerCase()}"
 					class="control"
 				>
@@ -426,7 +192,7 @@
 				</button>
 				<button
 					type="button"
-					onclick={() => skip(-SKIP_SECONDS)}
+					onclick={() => playback.skip(-SKIP_SECONDS)}
 					aria-label="Back {SKIP_SECONDS} seconds"
 					class="control"
 				>
@@ -434,7 +200,7 @@
 				</button>
 				<button
 					type="button"
-					onclick={toggle}
+					onclick={() => playback.toggle()}
 					aria-label={paused ? 'Play' : 'Pause'}
 					class="flex size-16 touch-manipulation items-center justify-center rounded-full bg-gray-900 text-white shadow-md transition-transform duration-100 active:scale-95"
 				>
@@ -446,7 +212,7 @@
 				</button>
 				<button
 					type="button"
-					onclick={() => skip(SKIP_SECONDS)}
+					onclick={() => playback.skip(SKIP_SECONDS)}
 					aria-label="Forward {SKIP_SECONDS} seconds"
 					class="control"
 				>
@@ -454,7 +220,7 @@
 				</button>
 				<button
 					type="button"
-					onclick={next}
+					onclick={() => playback.next()}
 					disabled={index === tracks.length - 1}
 					aria-label="Next {unitName.toLowerCase()}"
 					class="control"
@@ -481,7 +247,7 @@
 					<li>
 						<button
 							type="button"
-							onclick={() => load(i, { autoplay: true })}
+							onclick={() => playback.load(i, { autoplay: true })}
 							aria-current={current ? 'true' : undefined}
 							class="flex w-full touch-manipulation items-center gap-3 px-6 py-2.5 text-left transition-colors hover:bg-white/30 {current
 								? 'bg-white/40'
@@ -489,11 +255,7 @@
 						>
 							<span class="w-7 shrink-0 text-xs text-gray-500 tabular-nums">
 								{#if current && !paused}
-									<!-- Live equalizer: bars bounce only while audio is actually
-									     playing, since this branch renders only when not paused. -->
-									<span aria-hidden="true" class="eq">
-										<span></span><span></span><span></span><span></span>
-									</span>
+									<Equalizer />
 									<span class="sr-only">Now playing:</span>
 								{:else}
 									{t.number}
@@ -521,7 +283,7 @@
 								</span>
 							</span>
 							<span class="shrink-0 text-xs text-gray-500 tabular-nums">
-								{durations[i] != null ? formatClock(durations[i]) : ''}
+								{playback.durations[i] != null ? formatClock(playback.durations[i]) : ''}
 							</span>
 						</button>
 					</li>
@@ -554,69 +316,6 @@
 	}
 	.control:disabled {
 		opacity: 0.35;
-	}
-
-	/* Now-playing equalizer. Bars animate `transform` rather than `height` so the
-	   bounce stays on the compositor and costs no layout per frame. Each bar gets
-	   its own period and phase; with a shared rhythm they would visibly march in
-	   lockstep and read as a loading spinner rather than sound. */
-	.eq {
-		display: inline-flex;
-		align-items: flex-end;
-		gap: 2px;
-		height: 12px;
-		vertical-align: middle;
-	}
-	.eq span {
-		width: 2px;
-		height: 100%;
-		border-radius: 1px;
-		background: var(--ink-soft);
-		transform-origin: bottom;
-		animation: eq-bounce 900ms var(--ease-in-out-sine) infinite alternate;
-	}
-	.eq span:nth-child(1) {
-		animation-duration: 820ms;
-		animation-delay: -400ms;
-	}
-	.eq span:nth-child(2) {
-		animation-duration: 1040ms;
-		animation-delay: -150ms;
-	}
-	.eq span:nth-child(3) {
-		animation-duration: 700ms;
-		animation-delay: -560ms;
-	}
-	.eq span:nth-child(4) {
-		animation-duration: 960ms;
-		animation-delay: -820ms;
-	}
-	@keyframes eq-bounce {
-		from {
-			transform: scaleY(0.2);
-		}
-		to {
-			transform: scaleY(1);
-		}
-	}
-	/* Reduced motion: hold a still, uneven skyline so the row still reads as
-	   "playing" without anything moving. */
-	@media (prefers-reduced-motion: reduce) {
-		.eq span {
-			animation: none;
-		}
-		.eq span:nth-child(1) {
-			transform: scaleY(0.5);
-		}
-		.eq span:nth-child(2) {
-			transform: scaleY(0.9);
-		}
-		.eq span:nth-child(3) {
-			transform: scaleY(0.35);
-		}
-		.eq span:nth-child(4) {
-			transform: scaleY(0.7);
-		}
 	}
 
 	/* Thin track with a filled portion up to the thumb. The fill rides a custom

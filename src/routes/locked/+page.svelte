@@ -1,7 +1,8 @@
 <!--
 	The archive's front gate. Without an access pass every page lands here: the
 	archive opens to people in the garden, by tapping the tag there with a phone
-	(see src/routes/t). Deliberately no link to /keeper — keepers know the way.
+	(see src/routes/t). Deliberately no link to /keeper or /gazer — keepers and
+	gazers know the way.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
