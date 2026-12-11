@@ -8,6 +8,7 @@
 	import AddressBookIcon from 'phosphor-svelte/lib/AddressBookIcon';
 	import UserGearIcon from 'phosphor-svelte/lib/UserGearIcon';
 	import KeyIcon from 'phosphor-svelte/lib/KeyIcon';
+	import ScrollIcon from 'phosphor-svelte/lib/ScrollIcon';
 	import PlusIcon from 'phosphor-svelte/lib/PlusIcon';
 	import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon';
 	import type { Component } from 'svelte';
@@ -25,7 +26,8 @@
 		add?: { href: string; label: string };
 	}
 
-	// Grouped by what they act on: the archive's content, and who can get in.
+	// Grouped by what they act on: the archive's content, who can get in, and
+	// the code admins keep to.
 	const groups: { label: string; controls: Control[] }[] = $derived([
 		{
 			label: 'Content',
@@ -50,6 +52,12 @@
 					add: { href: '/keeper/settings/create-user', label: 'New account' }
 				},
 				{ href: '/keeper/settings/keys', icon: KeyIcon, label: 'Unlock keys' }
+			]
+		},
+		{
+			label: 'Guidance',
+			controls: [
+				{ href: '/keeper/settings/code', icon: ScrollIcon, label: 'The Cloud Keeper’s Code' }
 			]
 		}
 	]);
