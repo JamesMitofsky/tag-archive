@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Sent when an admin creates a Cloud Keeper account for someone. Mirrors
+	// Sent when an admin creates an account for someone (a keeper or a gazer). Mirrors
 	// OtpEmail's inline, table-based, email-safe styling (clients strip <style>
 	// blocks and don't grok Tailwind/oklch, so the theme is hand-translated to
 	// hex/table layout). This app is passwordless — there's nothing to accept; the

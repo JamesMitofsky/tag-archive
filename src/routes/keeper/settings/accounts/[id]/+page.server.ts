@@ -58,7 +58,7 @@ export const actions: Actions = {
 		});
 		if (outcome === 'missing') return fail(404, { error: 'That account no longer exists' });
 		if (outcome === 'not-listener') {
-			return fail(400, { error: 'Only a listener’s access is chosen here' });
+			return fail(400, { error: 'Only a gazer’s access is chosen here' });
 		}
 		return { saved: true };
 	}

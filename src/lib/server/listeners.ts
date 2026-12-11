@@ -21,7 +21,7 @@ import type { ListenerAccess } from '#lib/listening.ts';
  * What a listener's account may view (see #lib/roles), as an admin chose it:
  * artefacts (`listener_artefact`), albums (`listener_album`) and the garden
  * meditation walk (`listener_walk`), one row each. Read by the listener's pages
- * (src/routes/listening) and read and written by the admin page that chooses
+ * (src/routes/gazing) and read and written by the admin page that chooses
  * them (src/routes/keeper/settings/accounts/[id]).
  */
 
@@ -61,6 +61,26 @@ export async function hasListenerWalk(userId: string): Promise<boolean> {
 		.where(eq(listenerWalk.userId, userId))
 		.get();
 	return !!row;
+}
+
+/**
+ * What listener `userId` was given, as the gazer hub lists it (src/routes/gazer):
+ * each artefact and album by name and date, and whether they have the
+ * meditation walk. Read from the same queries as the listener's own pages, so
+ * it lists exactly what those pages open (vetted artefacts, vetted albums with
+ * a track).
+ */
+export async function loadListenerGiven(userId: string) {
+	const [artefacts, albums, walk] = await Promise.all([
+		loadListenerArtefacts(userId),
+		loadListenerAlbums(userId),
+		hasListenerWalk(userId)
+	]);
+	return {
+		artefacts: artefacts.map((a) => ({ id: a.id, title: a.artefact, date: a.date })),
+		albums: albums.map((a) => ({ id: a.id, title: a.title, artist: a.artist, date: a.date })),
+		walk
+	};
 }
 
 const NOTHING: ListenerAccess = { artefacts: 0, albums: 0, walk: false };

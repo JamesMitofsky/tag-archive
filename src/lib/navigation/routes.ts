@@ -17,6 +17,7 @@ const STATIC_ROUTES: Record<string, RouteDefinition> = {
 	// Photographs are one of the ways to contribute, so their form backs out there.
 	'/contribute/images': { title: 'Contribute', parent: '/contribute' },
 	'/keeper': { title: 'Cloud Keeper', parent: '/' },
+	'/gazer': { title: 'Cloud Gazer', parent: '/' },
 	'/keeper/artefacts': { title: 'Artefacts', parent: '/keeper' },
 	'/keeper/artefacts/new': { title: 'Artefacts', parent: '/keeper/artefacts' },
 	'/keeper/images': { title: 'Images', parent: '/keeper' },

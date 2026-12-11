@@ -12,7 +12,7 @@
 </script>
 
 <svelte:head>
-	<title>Listening · TAG Archive</title>
+	<title>Gazing · TAG Archive</title>
 </svelte:head>
 
 {#if data.artefacts.length > 0}

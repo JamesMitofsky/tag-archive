@@ -23,11 +23,11 @@ describe('/locked', () => {
 
 	it('moves a signed-in listener on to their own page', () => {
 		const listener = { id: 'l', role: 'listener' };
-		expect(run({ listener, listenerPass: pass('l') })).toMatchObject({ location: '/listening' });
-		expect(run({ listener })).toMatchObject({ location: '/listening' });
+		expect(run({ listener, listenerPass: pass('l') })).toMatchObject({ location: '/gazing' });
+		expect(run({ listener })).toMatchObject({ location: '/gazing' });
 	});
 
-	it('stays put for a listener’s pass without its session, which /listening sends back here', () => {
+	it('stays put for a listener’s pass without its session, which /gazing sends back here', () => {
 		expect(run({ listenerPass: pass('l') })).toBeNull();
 	});
 });

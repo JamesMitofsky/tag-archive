@@ -59,7 +59,7 @@
 				Accounts
 			</h1>
 			<p class="mt-2 text-sm text-gray-600">
-				Every account opens the Archive from anywhere once signed in, a listener’s only to what is
+				Every account opens the Archive from anywhere once signed in, a gazer’s only to what is
 				assigned to it. The role decides what else it can do. Someone already signed in sees a new
 				role within five minutes.
 			</p>

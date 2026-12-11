@@ -62,7 +62,7 @@ describe('file grants', () => {
 	it('are only ever made for the scans shipped with the deployment', async () => {
 		for (const href of [
 			'/',
-			'/listening',
+			'/gazing',
 			'/api/dataset',
 			'/audio/other/01.mp3',
 			'/audio/meditation-walk-extra/01.mp3',

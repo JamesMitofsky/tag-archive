@@ -7,7 +7,7 @@
  * Why a signature and not the pass: a listener's pass opens only their own
  * page (see `passOpens` in ./gate), and the gate in front of static files is
  * Vercel's Routing Middleware, which cannot read the database to learn what
- * is theirs. So the pages that can, under src/routes/listening, sign each of
+ * is theirs. So the pages that can, under src/routes/gazing, sign each of
  * their files' paths, and the middleware checks the signature: a grant names
  * one path and opens nothing else. Files in the bucket (other scans, album
  * tracks) need none, since the bucket's URLs are public (see the README's
