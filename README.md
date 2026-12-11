@@ -628,22 +628,25 @@ account-created link name and point at the account's own door
 
 **A gazer sees only what they were given.** Signing in is not being in the
 garden, so a listener's pass (kind `l`) opens only their own pages, everything
-under `/listening`, which show what was chosen for their account (see
-[Data model](#data-model)): `/listening` draws their artefacts in the same cloud
-as `/`, `/listening/music` their albums as `/music` does, with a player at
-`/listening/music/<id>`, and `/listening/meditation-walk` the walk. Their pages
-carry a nav to whichever of these they were given, and `/listening` sends a
+under `/gazing`, which show what was chosen for their account (see
+[Data model](#data-model)): `/gazing` draws their artefacts in the same cloud
+as `/`, `/gazing/music` their albums as `/music` does, with a player at
+`/gazing/music/<id>`, and `/gazing/meditation-walk` the walk. Their pages
+carry a nav to whichever of these they were given, and `/gazing` sends a
 listener with no artefacts on to what they do have. Admins choose all of it at
-**Settings → Accounts**, from the listener's row.
+**Settings → Accounts**, from the listener's row. These pages used to live under
+`/listening`: the gate leaves that path open, and the first hook in
+`hooks.server.ts` sends an old link on to the same page under `/gazing` with a
+308 (`movedPath` in `src/lib/access/gate.ts`).
 
-The gate can't read the database, so it opens all of `/listening` to the pass
+The gate can't read the database, so it opens all of `/gazing` to the pass
 and leaves the choosing to each page's load, which reads the session and shows
 only what that account was given (`src/lib/server/listenerPage.ts`). That keeps
 what a listener was given out of the pass itself, which keeps sliding for as
 long as the site is on screen and would otherwise carry a grant an admin has
 since taken away. The pass also opens the image optimizer (`/_vercel/image`),
 which only ever fetches the bucket's already public URLs. Every other page view
-sends them back to `/listening`, and every other request (`/api/dataset`,
+sends them back to `/gazing`, and every other request (`/api/dataset`,
 uploads, files) is refused, at the edge and in `hooks.server.ts` alike
 (`passOpens` in `src/lib/access/gate.ts`). A
 listener who taps the Cube, comes through the door or brings an unlock key is

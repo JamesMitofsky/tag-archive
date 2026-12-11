@@ -21,7 +21,7 @@ import type { ListenerAccess } from '#lib/listening.ts';
  * What a listener's account may view (see #lib/roles), as an admin chose it:
  * artefacts (`listener_artefact`), albums (`listener_album`) and the garden
  * meditation walk (`listener_walk`), one row each. Read by the listener's pages
- * (src/routes/listening) and read and written by the admin page that chooses
+ * (src/routes/gazing) and read and written by the admin page that chooses
  * them (src/routes/keeper/settings/accounts/[id]).
  */
 

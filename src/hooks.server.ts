@@ -6,6 +6,7 @@ import {
 	accessDecision,
 	isDoorNavigation,
 	isKeyNavigation,
+	movedPath,
 	passOpens,
 	refusedPagePath
 } from '#lib/access/gate.ts';
@@ -136,4 +137,13 @@ const guardKeeper: Handle = async ({ event, resolve }) => {
 	return resolve(event);
 };
 
-export const handle: Handle = sequence(handleBetterAuth, guardAccess, guardKeeper);
+// A gazer's pages moved from /listening to /gazing (see #lib/access/paths):
+// an old link or bookmark is sent on to the same page before anything else
+// runs. The gate leaves these paths open for that reason alone.
+const redirectMoved: Handle = ({ event, resolve }) => {
+	const to = movedPath(event.url);
+	if (to) throw redirect(308, to);
+	return resolve(event);
+};
+
+export const handle: Handle = sequence(redirectMoved, handleBetterAuth, guardAccess, guardKeeper);

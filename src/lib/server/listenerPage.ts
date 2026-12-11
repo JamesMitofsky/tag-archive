@@ -2,7 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import { LOCKED_PATH } from '#lib/access/paths.ts';
 
 /**
- * The rule every listener page (src/routes/listening) starts its load with:
+ * The rule every listener page (src/routes/gazing) starts its load with:
  * the gate lets any pass reach these pages (see `passOpens` in
  * #lib/access/gate), so who sees what is settled here, by the session, which
  * only SvelteKit can read.

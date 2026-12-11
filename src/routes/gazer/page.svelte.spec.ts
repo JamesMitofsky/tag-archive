@@ -40,16 +40,16 @@ describe('/gazer for a signed-in gazer', () => {
 
 		await expect
 			.element(page.getByRole('link', { name: /Hand-drawn map\s*July 2023/ }))
-			.toHaveAttribute('href', '/listening');
+			.toHaveAttribute('href', '/gazing');
 		await expect
 			.element(page.getByRole('link', { name: 'Undated flyer' }))
-			.toHaveAttribute('href', '/listening');
+			.toHaveAttribute('href', '/gazing');
 		await expect
 			.element(page.getByRole('link', { name: /Garden Sessions\s*The Band · 2022/ }))
-			.toHaveAttribute('href', '/listening/music/3');
+			.toHaveAttribute('href', '/gazing/music/3');
 		await expect
 			.element(page.getByRole('link', { name: 'The garden meditation walk' }))
-			.toHaveAttribute('href', '/listening/meditation-walk');
+			.toHaveAttribute('href', '/gazing/meditation-walk');
 		expect(document.body.textContent).not.toMatch(/Your archive/);
 	});
 
@@ -57,7 +57,7 @@ describe('/gazer for a signed-in gazer', () => {
 		await renderGazer(nothing);
 
 		await expect.element(page.getByText(/Nothing has been chosen for you yet/)).toBeVisible();
-		expect(page.getByRole('link', { name: /listening/i }).query()).toBeNull();
+		expect(page.getByRole('link', { name: /gazing/i }).query()).toBeNull();
 	});
 });
 

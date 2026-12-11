@@ -30,6 +30,7 @@ import {
 	KEEPER_PATH,
 	LISTENER_PATH,
 	LOCKED_PATH,
+	MOVED_LISTENER_PATH,
 	PRESENCE_PATH
 } from './paths.js';
 
@@ -89,7 +90,25 @@ export function routePath(pathname: string): string {
 
 export function isOpenPath(pathname: string): boolean {
 	const route = routePath(pathname);
-	return OPEN_EXACT.has(route) || OPEN_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+	return (
+		OPEN_EXACT.has(route) ||
+		OPEN_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
+		// Only ever answered with a redirect to where it moved (`movedPath`).
+		isUnder(route, MOVED_LISTENER_PATH)
+	);
+}
+
+/**
+ * Where a request for a gazer's old pages (MOVED_LISTENER_PATH) now belongs:
+ * the same page under LISTENER_PATH, with its query string, so an old link or
+ * bookmark still lands where it meant to. Null for any other path.
+ * `hooks.server.ts` answers these before anything else, so the gate opens them
+ * (`isOpenPath`) knowing they show nothing.
+ */
+export function movedPath(url: { pathname: string; search: string }): string | null {
+	const { pathname, search } = url;
+	if (!isUnder(routePath(pathname), MOVED_LISTENER_PATH)) return null;
+	return LISTENER_PATH + pathname.slice(MOVED_LISTENER_PATH.length) + search;
 }
 
 /**
@@ -97,12 +116,12 @@ export function isOpenPath(pathname: string): boolean {
  * #lib/roles): their own pages, with their client-side data loads, one for
  * each kind of thing an admin can give them (#lib/listening):
  *
- *   /listening                      their artefacts
- *   /listening/music                their albums
- *   /listening/music/<id>           one album's player
- *   /listening/meditation-walk      the walk
+ *   /gazing                  their artefacts
+ *   /gazing/music            their albums
+ *   /gazing/music/<id>       one album's player
+ *   /gazing/meditation-walk  the walk
  *
- * Named one by one, not everything under /listening, so that a page added
+ * Named one by one, not everything under /gazing, so that a page added
  * there later stays shut to a listener until it is added here too. Which
  * artefacts, albums and walk a listener sees on these pages is settled by each
  * page's load, by their session, which only SvelteKit can read

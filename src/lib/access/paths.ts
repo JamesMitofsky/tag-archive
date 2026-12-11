@@ -22,7 +22,15 @@ export const GAZER_PATH = '/gazer';
  * A listener's page (see #lib/roles): the artefacts an admin chose for their
  * account, and the only page their pass opens (see ./gate, `passOpens`).
  */
-export const LISTENER_PATH = '/listening';
+export const LISTENER_PATH = '/gazing';
+
+/**
+ * Where a gazer's pages lived before they moved to LISTENER_PATH. Open at the
+ * gate (./gate) so that an old link or bookmark reaches SvelteKit, whose first
+ * hook sends it on to the same page under LISTENER_PATH (`movedPath`). Nothing
+ * is served from here any more.
+ */
+export const MOVED_LISTENER_PATH = '/listening';
 
 /** The public contribution forms (artefacts here, photographs beneath it), whose actions guard themselves (see ./gate). */
 export const CONTRIBUTE_PATH = '/contribute';

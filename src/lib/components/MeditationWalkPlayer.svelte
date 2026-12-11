@@ -1,6 +1,6 @@
 <!--
 	The garden meditation in the shared album player: the public walk page
-	(src/routes/meditation-walk) and a listener's (src/routes/listening) both
+	(src/routes/meditation-walk) and a listener's (src/routes/gazing) both
 	draw it, the listener's with each chapter's file signed for them.
 -->
 <script lang="ts">

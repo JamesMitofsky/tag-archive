@@ -1,6 +1,6 @@
 <!--
 	One artefact as a card of the cloud, closed or open: what `/` and a
-	listener's page (`/listening`) both draw for each artefact they hold.
+	listener's page (`/gazing`) both draw for each artefact they hold.
 -->
 <script lang="ts" module>
 	import type { ArtefactWithEvent } from '#lib/server/db/schema.ts';

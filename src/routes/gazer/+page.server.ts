@@ -16,7 +16,7 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	const listener = locals.listener;
 	if (!listener) return { listener: null };
 	// Signed in, the hub lists what an admin gave this one account, so no cache
-	// may keep it (as listenerPage sets for /listening).
+	// may keep it (as listenerPage sets for /gazing).
 	setHeaders({ 'cache-control': 'private, no-store' });
 	return { listener: { email: listener.email, given: await loadListenerGiven(listener.id) } };
 };
