@@ -175,6 +175,15 @@ deleted with what they name) under the same rules. The walk is files of the
 deployment, not a row to point at, so `listener_walk` holds just `user_id`, its
 primary key: a row is the grant, deleted with the account.
 
+**The Cloud Keeper's Code** is a document for admins only, at
+`/keeper/settings/code`. It lives in the database rather than the repository,
+because the repository is public: `keeper_code` holds a single row (a CHECK keeps
+its `id` at 1), with the code as Markdown in `markdown` and the usual audit
+columns. It starts empty, so an admin writes it on its page. The server renders
+it (`src/lib/server/keeperCode.ts`), shows any raw HTML as text, and keeps a
+link only when it points to a web address, an email address or a path on this
+site. Seeding leaves it empty, so local dev starts without it.
+
 Seed data lives in `src/lib/data/seed-data.json` (parsed from the original
 exports): artefacts, events, series and people. Editing the archive's seed =
 edit that file and re-seed.
