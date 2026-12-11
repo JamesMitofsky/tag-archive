@@ -141,6 +141,13 @@
       "when": 1797019516247,
       "tag": "0019_keeper_code",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797020942570,
+      "tag": "0020_image_embeddings",
+      "breakpoints": true
     }
   ]
 }
