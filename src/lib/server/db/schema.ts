@@ -591,6 +591,23 @@ export const listenerWalk = sqliteTable('listener_walk', {
 	...auditColumns()
 });
 
+/**
+ * The Cloud Keeper's Code (/keeper/settings/code): the one document for admins
+ * alone, as Markdown, written and revised on its page. It is kept here rather
+ * than in the repository because the repository is public, and the code is
+ * not. One row only, which the CHECK holds to `id` 1; `updated_at` and
+ * `updated_by` say who last changed it.
+ */
+export const keeperCode = sqliteTable(
+	'keeper_code',
+	{
+		id: integer('id').primaryKey(),
+		markdown: text('markdown').notNull(),
+		...auditColumns()
+	},
+	(t) => [check('keeper_code_single_row_check', sql`${t.id} = 1`)]
+);
+
 // Relations power `db.query` relational loads.
 export const seriesRelations = relations(series, ({ many }) => ({
 	events: many(event)
