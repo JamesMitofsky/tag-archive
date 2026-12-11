@@ -1,6 +1,6 @@
 <!--
 	One album as a card of the cloud, closed or open: what `/music` and a
-	listener's (`/listening/music`) both draw. An album is a sheet of
+	listener's (`/gazing/music`) both draw. An album is a sheet of
 	paper like an artefact: its title, who and when, and its tracklist where an
 	artefact has its first page. Opened, it becomes a turntable and plays right
 	there (see RecordPlayer).

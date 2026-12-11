@@ -74,11 +74,11 @@
 			{#if !data.isListener}
 				<p class="mt-4 text-sm text-gray-700">
 					This account is {roleLabel(data.account.role)}, so it isn’t held to what is chosen here.
-					Make it a listener at Accounts to choose what it can view.
+					Make it a gazer at Accounts to choose what it can view.
 				</p>
 			{:else}
 				<p class="mt-4 text-sm text-gray-600">
-					A listener views only what is ticked here, from anywhere, and nothing else of the Archive.
+					A gazer views only what is ticked here, from anywhere, and nothing else of the Archive.
 					Tapping the Cube still opens everything to them. Changes reach them the next time their
 					page loads.
 				</p>

@@ -62,7 +62,7 @@ const as = (id: string) => ({ listener: { id, email: `${id}@test`, role: 'listen
 const keeper = { user: { id: 'admin', email: 'a@test', role: 'admin' } };
 const tapped = { pass: { kind: 't', issuedAt: 0, expiresAt: Infinity } };
 
-describe('/listening/music', () => {
+describe('/gazing/music', () => {
 	it('shows a listener their albums alone, uncached, with the nav’s counts', async () => {
 		const { data, headers } = await run(loadAlbums, as('lena'));
 		expect(headers['cache-control']).toBe('private, no-store');
@@ -73,7 +73,7 @@ describe('/listening/music', () => {
 	it('sends a listener without albums back to their own page', async () => {
 		expect((await run(loadAlbums, as('nia'))).thrown).toMatchObject({
 			status: 303,
-			location: '/listening'
+			location: '/gazing'
 		});
 	});
 
@@ -85,7 +85,7 @@ describe('/listening/music', () => {
 	});
 });
 
-describe('/listening/music/[id]', () => {
+describe('/gazing/music/[id]', () => {
 	it('plays an album the listener was given', async () => {
 		const { data, headers } = await run(loadAlbum, as('lena'), { id: '1' });
 		expect(headers['cache-control']).toBe('private, no-store');
@@ -96,7 +96,7 @@ describe('/listening/music/[id]', () => {
 		for (const id of ['2', '999', 'x', '0', '1.5']) {
 			expect((await run(loadAlbum, as('lena'), { id })).thrown, id).toMatchObject({
 				status: 303,
-				location: '/listening/music'
+				location: '/gazing/music'
 			});
 		}
 	});

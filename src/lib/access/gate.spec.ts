@@ -12,6 +12,7 @@ import {
 	isKeyNavigation,
 	isOpenPath,
 	LOCKED_PATH,
+	movedPath,
 	passOpens,
 	refusedPagePath
 } from './gate';
@@ -36,6 +37,9 @@ describe('accessDecision (no pass)', () => {
 		'/keeper/',
 		'/keeper/__data.json',
 		'/keeper/artefacts/3',
+		'/gazer',
+		'/gazer/',
+		'/gazer/__data.json',
 		'/api/auth/sign-in/email-otp',
 		'/api/cron/sweep-submissions',
 		'/_app/immutable/entry/start.js',
@@ -352,12 +356,48 @@ describe('accessDecision (no pass)', () => {
 		});
 	});
 
+	describe('the old /listening pages', () => {
+		it('are open, so an old link reaches the redirect in hooks.server.ts', () => {
+			for (const path of [
+				'/listening',
+				'/listening/',
+				'/listening/music/3',
+				'/listening/__data.json'
+			]) {
+				expect(page(path), path).toBe('open');
+			}
+			expect(isOpenPath('/listeningx')).toBe(false);
+		});
+
+		it('move to the same page under /gazing, query string and all', () => {
+			const at = (pathname: string, search = '') => movedPath({ pathname, search });
+			expect(at('/listening')).toBe('/gazing');
+			expect(at('/listening/')).toBe('/gazing/');
+			expect(at('/listening/music/3')).toBe('/gazing/music/3');
+			expect(at('/listening/meditation-walk', '?t=1')).toBe('/gazing/meditation-walk?t=1');
+			expect(at('/listening/__data.json', '?x-sveltekit-invalidated=01')).toBe(
+				'/gazing/__data.json?x-sveltekit-invalidated=01'
+			);
+		});
+
+		it('leave every other path alone', () => {
+			for (const path of ['/', '/gazing', '/gazing/music', '/listeningx', '/music/listening']) {
+				expect(movedPath({ pathname: path, search: '' }), path).toBeNull();
+			}
+		});
+	});
+
 	it('is not fooled by look-alike paths', () => {
 		expect(isOpenPath('/keeperx')).toBe(false);
 		expect(isOpenPath('/keeperx/__data.json')).toBe(false);
 		expect(isOpenPath('/keeper')).toBe(true);
 		expect(isOpenPath('/keeper/')).toBe(true);
 		expect(isOpenPath('/keeper/__data.json')).toBe(true);
+		expect(isOpenPath('/gazerx')).toBe(false);
+		// Only the sign-in page itself: nothing is kept beneath it.
+		expect(isOpenPath('/gazer/anything')).toBe(false);
+		expect(isOpenPath('/gazer/')).toBe(true);
+		expect(isOpenPath('/gazer/__data.json')).toBe(true);
 		expect(isOpenPath('/tx')).toBe(false);
 		expect(isOpenPath('/lockedx')).toBe(false);
 		expect(isOpenPath('/api/authx')).toBe(false);
@@ -421,9 +461,9 @@ describe('passOpens (a listener’s pass)', () => {
 	});
 
 	it('opens every listener page there is, and no other', async () => {
-		// Each page under src/routes/listening, as a path (`[id]` read as 7).
+		// Each page under src/routes/gazing, as a path (`[id]` read as 7).
 		const { readdir } = await import('node:fs/promises');
-		const root = 'src/routes/listening';
+		const root = 'src/routes/gazing';
 		const files = await readdir(root, { recursive: true });
 		const pages = files
 			.filter((file) => /(^|\/)\+page\.svelte$/.test(file))
@@ -626,8 +666,9 @@ describe('gateRequest (edge)', () => {
 		expect(await gateRequest(request(KEEPER_DOOR_URL), () => undefined, undefined)).toBeUndefined();
 	});
 
-	it('opens the keeper sign-in page without a pass, door or no door', async () => {
+	it('opens the keeper and gazer sign-in pages without a pass, door or no door', async () => {
 		expect(await gateRequest(request('/keeper'), () => undefined, SECRET)).toBeUndefined();
+		expect(await gateRequest(request('/gazer'), () => undefined, SECRET)).toBeUndefined();
 		expect(await gateRequest(request(KEEPER_DOOR_URL), () => undefined, SECRET)).toBeUndefined();
 	});
 

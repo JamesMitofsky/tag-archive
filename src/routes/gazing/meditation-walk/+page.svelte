@@ -7,7 +7,7 @@
 </script>
 
 <svelte:head>
-	<title>{WALK_TITLE} · Listening · TAG Archive</title>
+	<title>{WALK_TITLE} · Gazing · TAG Archive</title>
 </svelte:head>
 
 <MeditationWalkPlayer tracks={data.tracks} />

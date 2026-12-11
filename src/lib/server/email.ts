@@ -2,6 +2,7 @@ import { RESEND_API_KEY, RESEND_FROM } from '$app/env/private';
 import { render } from 'svelte/server';
 import type { Component } from 'svelte';
 import { otpEmailSubject, accountCreatedEmailSubject } from './emails/subjects';
+import { KEEPER_DOOR, type SignInDoor } from '#lib/signInDoors.ts';
 
 /**
  * Low-level send. Whether a message is delivered or logged keys off
@@ -112,12 +113,19 @@ async function wordmarkAttachment(): Promise<InlineImage> {
 	};
 }
 
-/** Delivers a one-time sign-in code. OTP sign-in is the only OTP flow here. */
-export async function sendOtpEmail(email: string, otp: string): Promise<void> {
+/**
+ * Delivers a one-time sign-in code. OTP sign-in is the only OTP flow here.
+ * `door` is the sign-in page the account belongs at, which the subject names.
+ */
+export async function sendOtpEmail(
+	email: string,
+	otp: string,
+	door: SignInDoor = KEEPER_DOOR
+): Promise<void> {
 	const { default: OtpEmail } = await import('./emails/OtpEmail.svelte');
 	await sendEmail({
 		to: email,
-		subject: otpEmailSubject(otp),
+		subject: otpEmailSubject(otp, door.name),
 		html: renderEmail(OtpEmail, { otp, logoSrc: WORDMARK_SRC }),
 		text: `Your sign-in code is ${otp}. It expires in 5 minutes.\n\nIf you didn't request this, you can ignore this email.`,
 		attachments: [await wordmarkAttachment()],
@@ -127,17 +135,22 @@ export async function sendOtpEmail(email: string, otp: string): Promise<void> {
 }
 
 /**
- * Notifies someone that an admin created a Cloud Keeper account for them. The
+ * Notifies someone that an admin created an account for them, named for the
+ * `door` it signs in at: Cloud Keeper, or Cloud Gazer for a gazer. The
  * `signInUrl` is a magic-link that signs them straight in (valid 7 days); once
- * it lapses the link lands them on /keeper to request a one-time code instead.
+ * it lapses the link lands them on that door to request a one-time code instead.
  * This app is passwordless — there's no password to set, they just follow the
  * link. Called from the magicLink plugin's sendMagicLink callback.
  */
-export async function sendAccountCreatedEmail(email: string, signInUrl: string): Promise<void> {
+export async function sendAccountCreatedEmail(
+	email: string,
+	signInUrl: string,
+	door: SignInDoor = KEEPER_DOOR
+): Promise<void> {
 	const { default: AccountCreatedEmail } = await import('./emails/AccountCreatedEmail.svelte');
 	await sendEmail({
 		to: email,
-		subject: accountCreatedEmailSubject,
+		subject: accountCreatedEmailSubject(door.name),
 		html: renderEmail(AccountCreatedEmail, { signInUrl, logoSrc: WORDMARK_SRC }),
 		text: `An account has been created for this email at TAG Archive.\n\nSign in: ${signInUrl}`,
 		attachments: [await wordmarkAttachment()],

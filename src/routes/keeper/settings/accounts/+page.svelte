@@ -7,12 +7,14 @@
 	import UserGearIcon from 'phosphor-svelte/lib/UserGearIcon';
 	import ArchiveIcon from 'phosphor-svelte/lib/ArchiveIcon';
 	import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon';
+	import TrashIcon from 'phosphor-svelte/lib/TrashIcon';
 	import { isRole, ROLE_META, roleLabel } from '#lib/roles.ts';
 	import { describeAccess } from '#lib/listening.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	const updatedId = $derived(form && 'updated' in form ? (form.updated?.id ?? null) : null);
+	const deleted = $derived(form && 'deleted' in form ? form.deleted : null);
 
 	const errorFor = $derived(
 		form && 'error' in form ? { id: form.id as string, message: form.error as string } : null
@@ -21,9 +23,14 @@
 	/** The account whose row has a request in flight, so only that row shows it. */
 	let busyId = $state<string | null>(null);
 
+	/** A row's form; with `confirmText`, it is sent only once that is confirmed. */
 	const rowAction =
-		(id: string): SubmitFunction =>
-		() => {
+		(id: string, confirmText?: string): SubmitFunction =>
+		({ cancel }) => {
+			if (confirmText && !confirm(confirmText)) {
+				cancel();
+				return;
+			}
 			busyId = id;
 			return async ({ update }) => {
 				// Keep the select on what was picked; the reload brings the stored role.
@@ -52,9 +59,13 @@
 				Accounts
 			</h1>
 			<p class="mt-2 text-sm text-gray-600">
-				Every account opens the Archive from anywhere once signed in, a listener’s only to what is
+				Every account opens the Archive from anywhere once signed in, a gazer’s only to what is
 				assigned to it. The role decides what else it can do. Someone already signed in sees a new
 				role within five minutes.
+			</p>
+			<p class="mt-2 text-sm text-gray-600">
+				Deleting an account signs it out within five minutes, and it can’t sign in again. What it
+				added to the Archive stays, no longer credited to anyone.
 			</p>
 
 			<dl class="mt-4 space-y-1 text-sm text-gray-600">
@@ -65,6 +76,13 @@
 					</div>
 				{/each}
 			</dl>
+
+			{#if deleted}
+				<p class="mt-6 flex items-center gap-1.5 text-sm text-green-800" role="status">
+					<CheckCircleIcon size={16} weight="fill" />
+					Deleted {deleted.name || deleted.email}
+				</p>
+			{/if}
 
 			<ul class="mt-6 divide-y divide-gray-200 border-t border-gray-200">
 				{#each data.accounts as account (account.id)}
@@ -129,6 +147,29 @@
 								<span class="font-medium">Choose</span>
 								<CaretRightIcon size={14} class="shrink-0 text-gray-400" />
 							</a>
+						{/if}
+
+						{#if account.id !== data.selfId}
+							<!-- Not on your own row, so the archive keeps an admin. -->
+							<form
+								method="POST"
+								action="?/deleteAccount"
+								use:enhance={rowAction(
+									account.id,
+									`Delete the account for ${account.name || account.email}? This cannot be undone.`
+								)}
+								class="mt-2 flex justify-end"
+							>
+								<input type="hidden" name="id" value={account.id} />
+								<button
+									type="submit"
+									disabled={busyId === account.id}
+									class="inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+								>
+									<TrashIcon size={14} class="shrink-0" />
+									Delete account
+								</button>
+							</form>
 						{/if}
 
 						{#if updatedId === account.id}

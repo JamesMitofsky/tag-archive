@@ -41,7 +41,7 @@ async function run(locals: object) {
 
 const as = (id: string) => ({ listener: { id, email: `${id}@test`, role: 'listener' } });
 
-describe('/listening/meditation-walk', () => {
+describe('/gazing/meditation-walk', () => {
 	it('gives a listener every chapter, each signed for them alone to fetch', async () => {
 		const { data, headers } = await run(as('wren'));
 		expect(headers['cache-control']).toBe('private, no-store');
@@ -56,7 +56,7 @@ describe('/listening/meditation-walk', () => {
 	});
 
 	it('sends a listener without the walk back to their own page', async () => {
-		expect((await run(as('nia'))).thrown).toMatchObject({ status: 303, location: '/listening' });
+		expect((await run(as('nia'))).thrown).toMatchObject({ status: 303, location: '/gazing' });
 	});
 
 	it('sends a keeper or a garden visitor to the public walk, anyone else to the locked page', async () => {
