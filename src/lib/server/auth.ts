@@ -28,6 +28,12 @@ export const auth = betterAuth({
 			otpLength: 6,
 			expiresIn: 300,
 			storeOTP: 'hashed',
+			// Accounts are made by an admin (Admin → Create user), never by signing
+			// in: without this, a code sent to any address would create a
+			// contributor account on use, and an account an admin deleted would come
+			// straight back. An unknown address is answered as if a code went out,
+			// so the form can't be used to tell which emails have accounts.
+			disableSignUp: true,
 			sendVerificationOTP: async ({ email, otp }) => {
 				// Sign-in is the only OTP flow (passwordless app), so `type` is ignored.
 				// Imported lazily so `better-auth generate` can load this config

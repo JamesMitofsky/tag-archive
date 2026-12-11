@@ -2,8 +2,8 @@
  * The sign-in and account-creation flows, run against the real better-auth
  * config and a migrated SQLite database. These are the calls the keeper pages
  * make (src/routes/keeper/+page.server.ts and settings/create-user), so a
- * better-auth upgrade that changes their behavior fails here first: OTP sign-in,
- * an admin creating a keeper with the app's own `contributor` role, and the
+ * better-auth upgrade that changes their behavior fails here first: OTP sign-in
+ * (to an existing account only: it never makes one), an admin creating a keeper with the app's own `contributor` role, and the
  * account-created magic link. Also the 30-second wait between sign-in codes
  * (#lib/server/otpResendCooldown) and the access pass going at sign-out
  * (#lib/server/closePassOnSignOut), which ride on better-auth's hook pipeline.
@@ -70,7 +70,20 @@ function signedInHeaders(): Headers {
 	return new Headers({ cookie, origin: ORIGIN });
 }
 
+/**
+ * The account `email` signs in to, as an admin would have made it: email-code
+ * sign-in never creates one (`disableSignUp` in #lib/server/auth).
+ */
+async function accountFor(email: string) {
+	const address = email.toLowerCase();
+	await db
+		.insert(user)
+		.values({ id: address, name: address, email: address, role: 'contributor' })
+		.onConflictDoNothing();
+}
+
 async function signInWithOtp(email: string) {
+	await accountFor(email);
 	jar.clear();
 	await auth.api.sendVerificationOTP({ body: { email, type: 'sign-in' } });
 	const otp = sent.otps.get(email);
@@ -90,6 +103,7 @@ describe('auth flows', () => {
 	});
 
 	it('rejects a wrong one-time code', async () => {
+		await accountFor('wrong@example.com');
 		await auth.api.sendVerificationOTP({ body: { email: 'wrong@example.com', type: 'sign-in' } });
 		await expect(
 			auth.api.signInEmailOTP({
@@ -97,6 +111,22 @@ describe('auth flows', () => {
 				headers: new Headers({ origin: ORIGIN })
 			})
 		).rejects.toThrow();
+	});
+
+	it('never makes an account for an address without one', async () => {
+		const res = await auth.api.sendVerificationOTP({
+			body: { email: 'stranger@example.com', type: 'sign-in' }
+		});
+		// Answered as for a real account, so the form can't tell which emails have one.
+		expect(res).toMatchObject({ success: true });
+		expect(sent.otps.has('stranger@example.com')).toBe(false);
+		await expect(
+			auth.api.signInEmailOTP({
+				body: { email: 'stranger@example.com', otp: '123456' },
+				headers: new Headers({ origin: ORIGIN })
+			})
+		).rejects.toThrow();
+		expect(await db.select().from(user).where(eq(user.email, 'stranger@example.com'))).toEqual([]);
 	});
 
 	it('lets an admin create a contributor and emails them a sign-in link', async () => {
@@ -166,8 +196,10 @@ describe('signing out', () => {
 });
 
 describe('the wait between sign-in codes', () => {
-	const send = (email: string) =>
-		auth.api.sendVerificationOTP({ body: { email, type: 'sign-in' } });
+	const send = async (email: string) => {
+		await accountFor(email);
+		return auth.api.sendVerificationOTP({ body: { email, type: 'sign-in' } });
+	};
 	const signIn = (email: string, otp: string) =>
 		auth.api.signInEmailOTP({ body: { email, otp }, headers: new Headers({ origin: ORIGIN }) });
 	/** The cooldown's seconds left if `promise` was refused by it, else null. */
