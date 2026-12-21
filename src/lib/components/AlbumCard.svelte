@@ -2,15 +2,15 @@
 	One album as a card of the cloud, closed or open: what `/music` and a
 	listener's (`/gazing/music`) both draw. An album is a sheet of
 	paper like an artefact: its title, who and when, and its tracklist where an
-	artefact has its first page. Opened, it becomes a turntable and plays right
-	there (see RecordPlayer).
+	artefact has its first page. Opened, it becomes a cassette and plays right
+	there (see CassettePlayer).
 -->
 <script lang="ts">
 	import type { PublicAlbum } from '#lib/albums/types.ts';
 	import { formatTotal, totalDuration, trackCount } from '#lib/albums/format.ts';
 	import { formatDate } from '#lib/formatDate.ts';
 	import CardSheet from '#lib/components/CardSheet.svelte';
-	import RecordPlayer from '#lib/components/RecordPlayer.svelte';
+	import CassettePlayer from '#lib/components/CassettePlayer.svelte';
 
 	let { item, isOpen }: { item: PublicAlbum; isOpen: boolean } = $props();
 
@@ -39,7 +39,7 @@
 				<!-- Mounted only while open (the cloud draws the open card afresh), so
 				     opening an album is what readies it and closing it stops the music. -->
 				{#key item.id}
-					<RecordPlayer album={item} />
+					<CassettePlayer album={item} />
 				{/key}
 			{:else}
 				<ol class="min-h-0 flex-1 space-y-0.5 overflow-hidden">

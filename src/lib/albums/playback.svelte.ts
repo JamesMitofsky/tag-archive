@@ -3,7 +3,7 @@
  * meditation's chapters. One audio element plays every track in turn; this owns
  * it, along with resuming where the listener left off, the lock-screen and
  * headphone controls, and reading each track's length. Whatever draws the
- * controls (the full player, the record on an album's card) reads the state
+ * controls (the full player, the cassette on an album's card) reads the state
  * here and calls the methods.
  *
  * The element's `src` is set imperatively (see `load`) rather than derived from
@@ -41,7 +41,7 @@ export const SKIP_SECONDS = 15;
 /**
  * The slowest `setSpeed` plays. Browsers bound `playbackRate` differently, some
  * throwing and some muting outside their range; a quarter speed is inside all of
- * them, and already slow enough to sound like a record winding down.
+ * them, and already slow enough to sound like a tape winding down.
  */
 export const MIN_SPEED = 0.25;
 
@@ -106,7 +106,7 @@ export class Playback {
 		audio.volume = 1;
 		this.canSetSpeed = this.canSetLevel;
 		if (this.canSetSpeed) {
-			// A change of speed changes the pitch with it, as a record's does, rather
+			// A change of speed changes the pitch with it, as a tape's does, rather
 			// than being time-stretched to keep the key. Nothing else changes the speed.
 			audio.preservesPitch = false;
 			(audio as HTMLAudioElement & { webkitPreservesPitch?: boolean }).webkitPreservesPitch = false;
