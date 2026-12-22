@@ -18,10 +18,15 @@
 	full player's, from #lib/albums/playback, and remembers its place under the
 	same key, so the card and `/music/[id]` pick up from each other.
 
+	It is a tape from the seventies, much played: a warm plastic shell, a yellowed
+	paper label with a band of stripes, and the title written on in felt-tip.
+
 	The tape is one SVG in a 100×64 box, a real cassette's proportions, so its
 	parts are laid out in the same units however large the card has grown.
 -->
 <script lang="ts">
+	import '@fontsource/covered-by-your-grace/latin-400.css';
+	import '@fontsource/covered-by-your-grace/latin-ext-400.css';
 	import { onMount, untrack } from 'svelte';
 	import type { PublicAlbum } from '#lib/albums/types.ts';
 	import { formatClock } from '#lib/albums/format.ts';
@@ -60,6 +65,14 @@
 	const R_FULL = 25;
 	/** The window in the label that the reels show through. */
 	const WINDOW = { x: 17, y: 20, width: 66, height: 19 };
+
+	/** The shell's screws, each left at whatever turn it was tightened to. */
+	const SCREWS = [
+		[3.6, 3.6, 25],
+		[96.4, 3.6, -50],
+		[3.6, 60.4, 80],
+		[96.4, 60.4, 10]
+	];
 
 	/** A reel's radius with this fraction of the tape on it. Its area, not its
 	 *  radius, is what grows evenly with the tape. */
@@ -355,11 +368,40 @@
 			0
 	);
 
-	/** The paper label's color, steady per album: a golden-angle walk round the
-	 *  hue wheel, so neighboring albums rarely share one. */
-	const hue = $derived((album.id * 137.508) % 360);
+	/** The makes of tape: a shell, light to dark, and the label's stripes. */
+	const MAKES = [
+		{ shell: ['#dccba3', '#bfa878'], stripes: ['#efb443', '#e3832f', '#c2472b', '#6d3024'] },
+		{ shell: ['#5e4635', '#3f2d22'], stripes: ['#e2c15a', '#a9a443', '#6f7d3a', '#434a2a'] },
+		{ shell: ['#d5c6a6', '#b6a27c'], stripes: ['#ecb951', '#d8763a', '#3f8a80', '#24525a'] },
+		{ shell: ['#4d4038', '#322824'], stripes: ['#eeb04a', '#dd6a2d', '#ad3527', '#5f2a2b'] },
+		{ shell: ['#cdb68e', '#a98f66'], stripes: ['#f0c661', '#e58145', '#a34a3c', '#3d5a6c'] }
+	];
+	/** Steady per album, and never the same for two added one after the other. */
+	const make = $derived(MAKES[album.id % MAKES.length]);
+
+	/** Where the ruled lines run out, and the writing has to. */
+	const LINE = { from: 18, to: 91 };
+
+	/** Squeeze handwriting that would run past the end of its line, as anyone does
+	 *  on finding the title longer than the label. Measured again once the pen's
+	 *  font is in, since the fallback's letters are wider. */
+	function squeezed(node: SVGTextElement) {
+		const room = LINE.to - LINE.from - 1;
+		const fit = () => {
+			node.removeAttribute('textLength');
+			if (node.getComputedTextLength() <= room) return;
+			node.setAttribute('textLength', String(room));
+			node.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+		};
+		fit();
+		document.fonts.ready.then(fit);
+	}
+
+	/** How long the tape is, as blank ones were sold: C60, C90. */
+	const tapeLength = $derived(sideLength ? `C${Math.max(1, Math.round(sideLength / 60))}` : null);
+
 	const labelTitle = $derived(
-		album.title.length > 30 ? `${album.title.slice(0, 29).trimEnd()}…` : album.title
+		album.title.length > 36 ? `${album.title.slice(0, 35).trimEnd()}…` : album.title
 	);
 
 	// --- Keyboard -------------------------------------------------------------------
@@ -399,17 +441,25 @@
 <div class="player flex min-h-0 flex-1 flex-col select-none">
 	<!-- As wide as the card, unless that would crowd out the tracklist on a short
 	     one: then as tall as its share allows. -->
-	<div class="flex max-h-[60%] min-h-0 shrink-0 justify-center">
+	<div class="flex shrink-0 justify-center">
 		<svg
 			bind:this={svg}
 			viewBox="0 0 {W} {H}"
-			class="block aspect-[100/64] max-h-full w-full overflow-visible"
+			class="block aspect-[100/64] w-[min(100cqw,60cqh*100/64)] overflow-visible"
 		>
 			<defs>
-				<linearGradient id="shell-{album.id}" x1="0" y1="0" x2="0" y2="1">
-					<stop offset="0" stop-color="#3b3b41" />
-					<stop offset="1" stop-color="#232327" />
+				<linearGradient id="shell-{album.id}" x1="0" y1="0" x2="0.25" y2="1">
+					<stop offset="0" stop-color={make.shell[0]} />
+					<stop offset="1" stop-color={make.shell[1]} />
 				</linearGradient>
+				<!-- Paper yellows from its edges in. -->
+				<radialGradient id="age-{album.id}" cx="48%" cy="45%" r="68%">
+					<stop offset="0.5" stop-color="#9a6a2c" stop-opacity="0" />
+					<stop offset="1" stop-color="#9a6a2c" stop-opacity="0.34" />
+				</radialGradient>
+				<pattern id="grain-{album.id}" width="32" height="32" patternUnits="userSpaceOnUse">
+					<image href="/paper-noise.png" width="32" height="32" />
+				</pattern>
 				<!-- Light falling across the window. It does not move with the reels, so
 				     the glint holds still while they turn under it. -->
 				<linearGradient id="glint-{album.id}" x1="0" y1="0" x2="1" y2="0.6">
@@ -421,10 +471,10 @@
 					<stop offset="0.86" stop-color="white" stop-opacity="0" />
 				</linearGradient>
 				<clipPath id="window-{album.id}">
-					<rect {...WINDOW} rx="3" />
+					<rect {...WINDOW} rx="2" />
 				</clipPath>
 				<clipPath id="label-{album.id}">
-					<rect x="6" y="5" width="88" height="42" rx="2" />
+					<rect x="6" y="5" width="88" height="42" rx="1.2" />
 				</clipPath>
 			</defs>
 
@@ -441,77 +491,148 @@
 				onclick={onTapeClick}
 				onkeydown={onTapeKey}
 			>
-				<!-- The shell, its screws, and the raised foot the heads reach into -->
-				<rect width={W} height={H} rx="3.5" fill="url(#shell-{album.id})" />
+				<!-- The shell: a molded edge, ridges to grip, and the raised foot the heads
+				     reach into -->
+				<rect width={W} height={H} rx="3" fill="url(#shell-{album.id})" />
+				<rect width={W} height={H} rx="3" fill="url(#grain-{album.id})" />
 				<rect
-					x="0.4"
-					y="0.4"
-					width={W - 0.8}
-					height={H - 0.8}
-					rx="3.1"
+					x="0.5"
+					y="0.5"
+					width={W - 1}
+					height={H - 1}
+					rx="2.6"
 					fill="none"
-					stroke="white"
-					stroke-opacity="0.14"
+					stroke="#fff4d6"
+					stroke-opacity="0.35"
+					stroke-width="0.5"
+				/>
+				<rect
+					x="1.4"
+					y="1.4"
+					width={W - 2.8}
+					height={H - 2.8}
+					rx="2"
+					fill="none"
+					stroke="#2a1a0e"
+					stroke-opacity="0.22"
+					stroke-width="0.35"
+				/>
+				{#each [51.5, 53, 54.5, 56, 57.5] as y (y)}
+					<path
+						d="M 7 {y} H 18.5 M 81.5 {y} H 93"
+						stroke="#2a1a0e"
+						stroke-opacity="0.28"
+						stroke-width="0.5"
+						stroke-linecap="round"
+					/>
+				{/each}
+				<path
+					d="M 20.5 {H} L 23 51 H 77 L 79.5 {H} Z"
+					fill="#fff4d6"
+					fill-opacity="0.12"
+					stroke="#2a1a0e"
+					stroke-opacity="0.3"
 					stroke-width="0.4"
 				/>
-				{#each [[3.2, 3.2], [96.8, 3.2], [3.2, 60.8], [96.8, 60.8]] as [x, y] (`${x} ${y}`)}
-					<circle cx={x} cy={y} r="1.1" fill="#131316" />
-				{/each}
-				<path d="M 20 {H} L 23 51 H 77 L 80 {H} Z" fill="white" fill-opacity="0.07" />
 				{#each [31, 40, 60, 69] as x (x)}
-					<circle cx={x} cy="58.5" r={x === 31 || x === 69 ? 1.9 : 1.4} fill="#131316" />
+					<circle cx={x} cy="58.2" r={x === 31 || x === 69 ? 1.9 : 1.3} fill="#1d130c" />
 				{/each}
+				{#each SCREWS as [x, y, turn] (`${x} ${y}`)}
+					<g transform="translate({x} {y}) rotate({turn})">
+						<circle
+							r="1.25"
+							fill="#8f7c62"
+							stroke="#2a1a0e"
+							stroke-opacity="0.6"
+							stroke-width="0.3"
+						/>
+						<path d="M -0.8 0 H 0.8" stroke="#2a1a0e" stroke-width="0.35" />
+					</g>
+				{/each}
+				<!-- Scuffs, from years in a glove box -->
+				<path
+					d="M 84 62 l 7 -2.4 M 86.5 62.4 l 3.5 -1.1 M 4 49.6 l 4.5 0.7 M 26 2.6 l 9 0.5 M 95.6 22 l 1.4 6"
+					stroke="#fff4d6"
+					stroke-opacity="0.35"
+					stroke-width="0.25"
+					stroke-linecap="round"
+				/>
 
-				<!-- The paper label -->
-				<g clip-path="url(#label-{album.id})">
-					<rect x="6" y="5" width="88" height="42" fill="oklch(95% 0.025 {hue})" />
-					<rect x="6" y="41" width="88" height="2" fill="oklch(80% 0.11 {hue})" />
-					<rect x="6" y="43" width="88" height="4" fill="oklch(68% 0.13 {hue})" />
-				</g>
-				<text
-					class="label-text font-friendly"
-					x="10"
-					y={album.artist ? 11.8 : 14.2}
-					fill="oklch(28% 0.05 {hue})"
-					font-size="4.8"
-				>
-					{labelTitle}
-				</text>
-				{#if album.artist}
-					<text
-						class="label-text font-friendly"
-						x="10"
-						y="16.9"
-						fill="oklch(45% 0.05 {hue})"
-						font-size="3.4"
-					>
-						{album.artist.length > 40 ? `${album.artist.slice(0, 39).trimEnd()}…` : album.artist}
+				<!-- The paper label, stuck on by hand and so not quite straight -->
+				<g transform="rotate(-0.4 50 26)">
+					<rect x="5.8" y="5.2" width="88.5" height="42.3" rx="1.3" fill="#2a1a0e" opacity="0.35" />
+					<g clip-path="url(#label-{album.id})">
+						<rect x="6" y="5" width="88" height="42" fill="#f1e3bf" />
+						{#each make.stripes as color, i (color)}
+							<rect x="6" y={22.5 + i * 3.5} width="88" height="3.5" fill={color} />
+						{/each}
+						<rect x="6" y="5" width="88" height="42" fill="url(#grain-{album.id})" />
+						<rect x="6" y="5" width="88" height="42" fill="url(#age-{album.id})" />
+					</g>
+					<path
+						d="M {LINE.from} 12.5 H {LINE.to} M {LINE.from} 17.8 H {LINE.to}"
+						stroke="#8a6a45"
+						stroke-opacity="0.5"
+						stroke-width="0.2"
+					/>
+					<rect x="9" y="8" width="6.4" height="7.6" rx="0.8" fill={make.stripes[2]} />
+					<text class="print" x="12.2" y="13.9" text-anchor="middle" fill="#f1e3bf" font-size="6">
+						A
 					</text>
-				{/if}
+					<text {@attach squeezed} class="pen" x={LINE.from + 0.5} y="11.8" font-size="6.8">
+						{labelTitle}
+					</text>
+					{#if album.artist}
+						<text {@attach squeezed} class="pen" x={LINE.from + 0.5} y="17.1" font-size="4.6">
+							{album.artist.length > 40 ? `${album.artist.slice(0, 39).trimEnd()}…` : album.artist}
+						</text>
+					{/if}
+					<text class="print" x="9" y="44.8" fill={make.stripes[3]} font-size="2.6">STEREO</text>
+					{#if tapeLength}
+						<text
+							class="print"
+							x="91"
+							y="45"
+							text-anchor="end"
+							fill={make.stripes[3]}
+							font-size="4"
+						>
+							{tapeLength}
+						</text>
+					{/if}
+					<!-- The scale for judging how much tape is left -->
+					{#each Array.from({ length: 11 }, (_, i) => i) as i (i)}
+						<path
+							d="M {35 + i * 3} 40.8 v {i % 5 === 0 ? 2.4 : 1.4}"
+							stroke={make.stripes[3]}
+							stroke-width="0.35"
+						/>
+					{/each}
+				</g>
 
 				<!-- The window, and the reels behind it -->
 				<g clip-path="url(#window-{album.id})">
-					<rect {...WINDOW} fill="#8d8781" />
+					<rect {...WINDOW} fill="#a58c66" />
 					{@render reel(LEFT, leftRadius, leftAngle, (gap) => (gap > wound ? 1 - gap : null))}
 					{@render reel(RIGHT, rightRadius, rightAngle, (gap) => (gap < wound ? gap : null))}
 					<rect {...WINDOW} fill="url(#glint-{album.id})" />
 				</g>
-				<rect
-					{...WINDOW}
-					rx="3"
-					fill="none"
-					stroke="black"
-					stroke-opacity="0.45"
-					stroke-width="0.6"
-				/>
+				<rect {...WINDOW} rx="2" fill="none" stroke="#2a1a0e" stroke-width="0.9" />
 
 				<!-- Stopped: what a tap would do -->
 				<g class="mark" class:shown={!running && !winding}>
-					<circle cx={W / 2} cy={REEL_Y} r="6.6" fill="white" />
+					<circle
+						cx={W / 2}
+						cy={REEL_Y}
+						r="6.4"
+						fill="#f1e3bf"
+						stroke="#2a1a0e"
+						stroke-width="0.6"
+					/>
 					<path
 						d="M 48 {REEL_Y - 3.2} L 53.4 {REEL_Y} L 48 {REEL_Y + 3.2} Z"
-						fill="#232327"
-						stroke="#232327"
+						fill={make.stripes[2]}
+						stroke={make.stripes[2]}
 						stroke-width="0.8"
 						stroke-linejoin="round"
 					/>
@@ -575,7 +696,7 @@
 </div>
 
 {#snippet reel(cx: number, r: number, angle: number, ringAt: (gap: number) => number | null)}
-	<circle {cx} cy={REEL_Y} {r} fill="#3a2a22" />
+	<circle {cx} cy={REEL_Y} {r} fill="#3b2116" />
 	{#each trackGaps as gap, i (i)}
 		{@const ring = ringAt(gap)}
 		{#if ring != null}
@@ -591,15 +712,15 @@
 		{/if}
 	{/each}
 	<g transform="rotate({angle} {cx} {REEL_Y})">
-		<circle {cx} cy={REEL_Y} r={R_EMPTY} fill="#f1eee8" />
-		<circle {cx} cy={REEL_Y} r="5" fill="#232327" />
+		<circle {cx} cy={REEL_Y} r={R_EMPTY} fill="#eadbb8" />
+		<circle {cx} cy={REEL_Y} r="5" fill="#1d130c" />
 		{#each [0, 60, 120, 180, 240, 300] as turn (turn)}
 			<rect
 				x={cx - 0.7}
 				y={REEL_Y - 5.2}
 				width="1.4"
 				height="2.2"
-				fill="#f1eee8"
+				fill="#eadbb8"
 				transform="rotate({turn} {cx} {REEL_Y})"
 			/>
 		{/each}
@@ -620,16 +741,17 @@
 	svg {
 		/* The hand winds the tape; the page must not scroll or zoom under it. */
 		touch-action: none;
-		filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.3));
+		/* The shell's own corners. A box shadow, because a filter would be worked out
+		   again on every frame the reels turn. */
+		border-radius: 3% / 4.6875%;
+		box-shadow: 0 1px 4px rgb(60 35 10 / 0.45);
+		transition: transform 120ms ease-out;
 	}
 	.tape {
 		cursor: pointer;
-		transform-origin: center;
-		transform-box: fill-box;
-		transition: transform 120ms ease-out;
 	}
 	/* Gives under the finger, so a tap is felt before the music comes up. */
-	.tape:active {
+	svg:active {
 		transform: scale(0.985);
 	}
 	.tape.winding {
@@ -642,8 +764,12 @@
 	.mark.shown {
 		opacity: 0.94;
 	}
-	.label-text {
-		font-weight: 600;
-		pointer-events: none;
+	.pen {
+		font-family: 'Covered By Your Grace', var(--font-friendly);
+		fill: #27304f;
+	}
+	.print {
+		font-family: Futura, 'Avenir Next', 'Century Gothic', var(--font-sans);
+		font-weight: 700;
 	}
 </style>
