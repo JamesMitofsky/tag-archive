@@ -31,6 +31,8 @@
 	import type { PublicAlbum } from '#lib/albums/types.ts';
 	import { formatClock } from '#lib/albums/format.ts';
 	import { MIN_SPEED, Playback, SKIP_SECONDS } from '#lib/albums/playback.svelte.ts';
+	import paper from '#lib/assets/cassette/paper.webp';
+	import plastic from '#lib/assets/cassette/plastic.webp';
 	import Equalizer from '#lib/components/Equalizer.svelte';
 
 	let { album }: { album: PublicAlbum } = $props();
@@ -457,8 +459,9 @@
 					<stop offset="0.5" stop-color="#9a6a2c" stop-opacity="0" />
 					<stop offset="1" stop-color="#9a6a2c" stop-opacity="0.34" />
 				</radialGradient>
-				<pattern id="grain-{album.id}" width="32" height="32" patternUnits="userSpaceOnUse">
-					<image href="/paper-noise.png" width="32" height="32" />
+				<!-- Light and shadow alone, so the one tile textures any color of shell. -->
+				<pattern id="plastic-{album.id}" width="32" height="32" patternUnits="userSpaceOnUse">
+					<image href={plastic} width="32" height="32" />
 				</pattern>
 				<!-- Light falling across the window. It does not move with the reels, so
 				     the glint holds still while they turn under it. -->
@@ -494,7 +497,7 @@
 				<!-- The shell: a molded edge, ridges to grip, and the raised foot the heads
 				     reach into -->
 				<rect width={W} height={H} rx="3" fill="url(#shell-{album.id})" />
-				<rect width={W} height={H} rx="3" fill="url(#grain-{album.id})" />
+				<rect width={W} height={H} rx="3" fill="url(#plastic-{album.id})" />
 				<rect
 					x="0.5"
 					y="0.5"
@@ -526,6 +529,8 @@
 						stroke-linecap="round"
 					/>
 				{/each}
+				<!-- The foot is polished where the rest is pebbled -->
+				<path d="M 20.5 {H} L 23 51 H 77 L 79.5 {H} Z" fill="url(#shell-{album.id})" />
 				<path
 					d="M 20.5 {H} L 23 51 H 77 L 79.5 {H} Z"
 					fill="#fff4d6"
@@ -566,7 +571,7 @@
 						{#each make.stripes as color, i (color)}
 							<rect x="6" y={22.5 + i * 3.5} width="88" height="3.5" fill={color} />
 						{/each}
-						<rect x="6" y="5" width="88" height="42" fill="url(#grain-{album.id})" />
+						<image href={paper} x="6" y="5" width="88" height="42" preserveAspectRatio="none" />
 						<rect x="6" y="5" width="88" height="42" fill="url(#age-{album.id})" />
 					</g>
 					<path
