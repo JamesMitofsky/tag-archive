@@ -2,7 +2,7 @@
 	import ArchiveIcon from 'phosphor-svelte/lib/ArchiveIcon';
 	import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon';
 	import HeadphonesIcon from 'phosphor-svelte/lib/HeadphonesIcon';
-	import VinylRecordIcon from 'phosphor-svelte/lib/VinylRecordIcon';
+	import CassetteTapeIcon from 'phosphor-svelte/lib/CassetteTapeIcon';
 	import SignInPage from '#lib/components/SignInPage.svelte';
 	import SignOutButton from '#lib/components/SignOutButton.svelte';
 	import { listenerPaths } from '#lib/listening.ts';
@@ -92,7 +92,7 @@
 									<li>
 										{@render givenRow(
 											`${listenerPaths.music}/${item.id}`,
-											VinylRecordIcon,
+											CassetteTapeIcon,
 											item.title,
 											[item.artist, item.date && formatDate(item.date)]
 												.filter(Boolean)

@@ -4,7 +4,7 @@
 	import CalendarBlankIcon from 'phosphor-svelte/lib/CalendarBlankIcon';
 	import ImagesIcon from 'phosphor-svelte/lib/ImagesIcon';
 	import StackIcon from 'phosphor-svelte/lib/StackIcon';
-	import VinylRecordIcon from 'phosphor-svelte/lib/VinylRecordIcon';
+	import CassetteTapeIcon from 'phosphor-svelte/lib/CassetteTapeIcon';
 	import ArrowRightIcon from 'phosphor-svelte/lib/ArrowRightIcon';
 	import type { Component } from 'svelte';
 	import type { PageData } from './$types';
@@ -28,7 +28,7 @@
 		{
 			href: '/keeper/settings/review/music',
 			label: 'Music',
-			icon: VinylRecordIcon,
+			icon: CassetteTapeIcon,
 			count: data.pending.albums
 		},
 		{

@@ -5,7 +5,7 @@
 	import StackIcon from 'phosphor-svelte/lib/StackIcon';
 	import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon';
 	import GearSixIcon from 'phosphor-svelte/lib/GearSixIcon';
-	import VinylRecordIcon from 'phosphor-svelte/lib/VinylRecordIcon';
+	import CassetteTapeIcon from 'phosphor-svelte/lib/CassetteTapeIcon';
 	import SignInPage from '#lib/components/SignInPage.svelte';
 	import SignOutButton from '#lib/components/SignOutButton.svelte';
 	import { KEEPER_DOOR } from '#lib/signInDoors.ts';
@@ -35,7 +35,7 @@
 		},
 		{
 			href: '/keeper/music',
-			icon: VinylRecordIcon,
+			icon: CassetteTapeIcon,
 			label: 'Music',
 			blurb: 'Recorded music, uploaded track by track.'
 		},

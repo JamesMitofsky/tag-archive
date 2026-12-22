@@ -4,7 +4,7 @@
 	import KeeperList from '#lib/components/KeeperList.svelte';
 	import MagnifyingGlassIcon from 'phosphor-svelte/lib/MagnifyingGlassIcon';
 	import PlusIcon from 'phosphor-svelte/lib/PlusIcon';
-	import VinylRecordIcon from 'phosphor-svelte/lib/VinylRecordIcon';
+	import CassetteTapeIcon from 'phosphor-svelte/lib/CassetteTapeIcon';
 	import { albumParticulars } from '#lib/albums/format.ts';
 	import { morphVar } from '#lib/transitions.svelte.ts';
 	import type { PageData } from './$types';
@@ -105,7 +105,7 @@
 								<div
 									class="flex size-20 shrink-0 items-center justify-center rounded-sm bg-gray-50 text-gray-500 ring-1 ring-black/5"
 								>
-									<VinylRecordIcon size={36} />
+									<CassetteTapeIcon size={36} />
 								</div>
 
 								<div class="min-w-0 flex-1">
