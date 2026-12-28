@@ -610,19 +610,13 @@
 		overflow: hidden;
 		box-shadow: 0 1px 4px rgb(60 35 10 / 0.45);
 	}
-	/* The well the keys stand in, the black of the filmed deck. */
+	/* The keys stand straight on the card, with nothing behind them. */
 	.deck {
 		width: var(--deck-width);
-		gap: 2px;
-		padding: 3px 3px 5px;
-		border-radius: 4px;
-		background: linear-gradient(#0c0b09, #25231f);
-		box-shadow:
-			inset 0 2px 4px rgb(0 0 0 / 0.8),
-			0 1px 3px rgb(60 35 10 / 0.45);
+		gap: 4px;
 	}
 	/* Brushed metal piano keys. Up, a key shows its front edge below its face;
-	   down, the edge sinks into the well and the face falls into shade. */
+	   down, the edge sinks away and the face falls into shade. */
 	.key {
 		--edge: 4px;
 		position: relative;
@@ -632,7 +626,7 @@
 		justify-content: center;
 		gap: 1px;
 		height: clamp(1.75rem, 11cqh, 3.25rem);
-		border-radius: 2px;
+		border-radius: 3px;
 		color: #211e19;
 		font-size: clamp(0.8rem, 4.4cqh, 1.25rem);
 		background:
@@ -641,7 +635,7 @@
 		box-shadow:
 			inset 0 1px 0 rgb(255 255 255 / 0.75),
 			0 var(--edge) 0 #746e61,
-			0 calc(var(--edge) + 1px) 2px rgb(0 0 0 / 0.7);
+			0 calc(var(--edge) + 1px) 3px rgb(60 35 10 / 0.45);
 		margin-bottom: var(--edge);
 		cursor: pointer;
 		/* Held to wind: no zoom on a double tap, and no callout on a long press. */
