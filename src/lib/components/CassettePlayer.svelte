@@ -23,7 +23,11 @@
 	turn of the filmed ones, so the light on them holds still as they go round.
 	The footage's label was blanked out, and the album's name is written there.
 
-	Everything is laid out in the still's own pixels, however large the card.
+	The keys are pictures too, cut from the brushed metal lid of the same deck, each
+	from its own stretch so that no two have the same grain. The lamp in the play
+	key is one of the deck's level lights.
+
+	The tape is laid out in the still's own pixels, however large the card.
 -->
 <script lang="ts">
 	import '@fontsource/covered-by-your-grace/latin-400.css';
@@ -36,6 +40,11 @@
 	import type { PublicAlbum } from '#lib/albums/types.ts';
 	import { formatClock } from '#lib/albums/format.ts';
 	import { Playback, SKIP_SECONDS } from '#lib/albums/playback.svelte.ts';
+	import keyForward from '#lib/assets/cassette/key-forward.webp';
+	import keyPlay from '#lib/assets/cassette/key-play.webp';
+	import keyRewind from '#lib/assets/cassette/key-rewind.webp';
+	import keyStop from '#lib/assets/cassette/key-stop.webp';
+	import lamp from '#lib/assets/cassette/lamp.webp';
 	import tape from '#lib/assets/cassette/tape.webp';
 	import wheels from '#lib/assets/cassette/wheels.webp';
 	import Equalizer from '#lib/components/Equalizer.svelte';
@@ -495,26 +504,26 @@
 				type="button"
 				class="key"
 				class:down={running || (winding && resumes)}
+				style:--face="url({keyPlay})"
 				aria-label="Play"
 				aria-pressed={running}
 				onclick={() => {
 					if (!running) toggle();
 				}}
 			>
-				<PlayIcon weight="fill" />
-				<span class="name">Play</span>
-				<span class="lamp"></span>
+				<span class="print"><PlayIcon weight="fill" /><span class="name">Play</span></span>
+				<img src={lamp} alt="" class="lamp" />
 			</button>
 			<button
 				type="button"
 				class="key"
+				style:--face="url({keyStop})"
 				aria-label="Stop"
 				onclick={() => {
 					if (running) toggle();
 				}}
 			>
-				<StopIcon weight="fill" />
-				<span class="name">Stop</span>
+				<span class="print"><StopIcon weight="fill" /><span class="name">Stop</span></span>
 			</button>
 			{@render windKey(1, 'Fast forward', 'F.Fwd')}
 		</div>
@@ -579,6 +588,7 @@
 		type="button"
 		class="key"
 		class:down={winding === direction}
+		style:--face="url({direction < 0 ? keyRewind : keyForward})"
 		aria-label={label}
 		onpointerdown={(e) => onWindDown(e, direction)}
 		onpointerup={onWindUp}
@@ -586,12 +596,14 @@
 		onclick={() => onWindClick(direction)}
 		oncontextmenu={(e) => e.preventDefault()}
 	>
-		{#if direction < 0}
-			<RewindIcon weight="fill" />
-		{:else}
-			<FastForwardIcon weight="fill" />
-		{/if}
-		<span class="name">{name}</span>
+		<span class="print">
+			{#if direction < 0}
+				<RewindIcon weight="fill" />
+			{:else}
+				<FastForwardIcon weight="fill" />
+			{/if}
+			<span class="name">{name}</span>
+		</span>
 	</button>
 {/snippet}
 
@@ -615,28 +627,21 @@
 		width: var(--deck-width);
 		gap: 4px;
 	}
-	/* Brushed metal piano keys. Up, a key shows its front edge below its face;
-	   down, the edge sinks away and the face falls into shade. */
+	/* A picture of a metal key, its beveled edges kept to size while its face
+	   stretches to fit. Down, it sinks toward the card and falls into shade. */
 	.key {
-		--edge: 4px;
+		--bevel: clamp(4px, 1.3cqh, 8px);
 		position: relative;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 1px;
-		height: clamp(1.75rem, 11cqh, 3.25rem);
-		border-radius: 3px;
-		color: #211e19;
-		font-size: clamp(0.8rem, 4.4cqh, 1.25rem);
-		background:
-			repeating-linear-gradient(90deg, rgb(255 255 255 / 0.07) 0 1px, transparent 1px 3px),
-			linear-gradient(#e6e1d6, #c9c3b5 55%, #aca595);
+		height: clamp(1.75rem, 11cqh, 3.5rem);
+		/* Without a border, a browser may leave the border image out. */
+		border: 1px solid transparent;
+		border-image: var(--face) 17 14 20 14 fill / var(--bevel) calc(var(--bevel) * 0.85)
+			calc(var(--bevel) * 1.15) calc(var(--bevel) * 0.85);
+		border-radius: calc(var(--bevel) * 1.1);
 		box-shadow:
-			inset 0 1px 0 rgb(255 255 255 / 0.75),
-			0 var(--edge) 0 #746e61,
-			0 calc(var(--edge) + 1px) 3px rgb(60 35 10 / 0.45);
-		margin-bottom: var(--edge);
+			0 1px 1px rgb(40 25 10 / 0.5),
+			0 3px 5px rgb(60 35 10 / 0.4);
+		font-size: clamp(0.8rem, 4cqh, 1.25rem);
 		cursor: pointer;
 		/* Held to wind: no zoom on a double tap, and no callout on a long press. */
 		touch-action: manipulation;
@@ -644,20 +649,43 @@
 		-webkit-tap-highlight-color: transparent;
 		transition:
 			transform 70ms ease-out,
-			box-shadow 70ms ease-out,
-			filter 70ms ease-out;
+			box-shadow 70ms ease-out;
+	}
+	/* The shade over a key that is down. */
+	.key::after {
+		content: '';
+		position: absolute;
+		inset: -1px;
+		border-radius: inherit;
+		background: rgb(30 20 8 / 0.26);
+		box-shadow: inset 0 2px 5px rgb(20 12 4 / 0.6);
+		opacity: 0;
+		transition: opacity 70ms ease-out;
 	}
 	.key:active,
 	.key.down {
-		transform: translateY(calc(var(--edge) - 1px));
-		filter: brightness(0.84);
-		box-shadow:
-			inset 0 1px 3px rgb(0 0 0 / 0.45),
-			0 1px 0 #746e61;
+		transform: translateY(2px);
+		box-shadow: 0 0 1px rgb(40 25 10 / 0.7);
+	}
+	.key:active::after,
+	.key.down::after {
+		opacity: 1;
 	}
 	.key:focus-visible {
 		outline: 2px solid #d9481f;
 		outline-offset: 1px;
+	}
+	/* Printed on the metal, so its grain shows through the ink. */
+	.print {
+		display: flex;
+		height: 100%;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 1px;
+		color: #1c1812;
+		opacity: 0.86;
+		mix-blend-mode: multiply;
 	}
 	.name {
 		font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -667,22 +695,24 @@
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
 	}
-	/* A lamp in the play key, lit while it is down. */
+	/* A lamp in the play key, lit while it is down. Over the shade, not under it. */
 	.lamp {
 		position: absolute;
-		top: 4px;
-		right: 5px;
-		width: 5px;
+		z-index: 1;
+		top: calc(var(--bevel) + 2px);
+		right: calc(var(--bevel) + 3px);
+		width: 8px;
 		height: 5px;
-		border-radius: 50%;
-		background: #5b2a1f;
-		transition:
-			background 120ms,
-			box-shadow 120ms;
+		border-radius: 1px;
+		box-shadow: 0 0 0 1px rgb(20 12 4 / 0.75);
+		filter: brightness(0.3) saturate(0.7);
+		transition: filter 120ms;
 	}
 	.down .lamp {
-		background: #ff4a1c;
-		box-shadow: 0 0 5px 1px rgb(255 74 28 / 0.9);
+		filter: none;
+		box-shadow:
+			0 0 0 1px rgb(20 12 4 / 0.75),
+			0 0 6px 1px rgb(255 74 28 / 0.75);
 	}
 	/* A phone on its side: the tracklist needs the room more. The keys keep a
 	   width a thumb can hit. */
@@ -695,6 +725,12 @@
 		}
 		.hint {
 			display: none;
+		}
+		.lamp {
+			top: calc(var(--bevel) + 1px);
+			right: calc(var(--bevel) + 1px);
+			width: 4px;
+			height: 3px;
 		}
 		/* No room for both: the symbols say it. */
 		.name {
