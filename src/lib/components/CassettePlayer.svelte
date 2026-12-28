@@ -2,7 +2,8 @@
 	An album played in place, on its opened card, as a cassette tape. The tape is
 	only to look at. It is worked by the keys below it, as on a stereo's tape
 	deck: play stays down while the music plays and stop lets it up, and rewind
-	and fast forward change track when tapped and wind the tape while held.
+	and fast forward change track when tapped and wind the tape while held. The
+	light over a key is on while it is down.
 
 	The whole album is one side of tape, so winding runs on from one track into
 	the next, and playing a track from the list spins the reels on the way to it.
@@ -23,9 +24,9 @@
 	turn of the filmed ones, so the light on them holds still as they go round.
 	The footage's label was blanked out, and the album's name is written there.
 
-	The keys' faces are pictures too: a flat, matte metal with the grain of the same
-	deck's lid, each from its own stretch so that no two are alike. The lamp in the play
-	key is one of the deck's level lights.
+	The keys are from a photo of a Telefunken deck (see `KEYS`), roughly cut and
+	pasted into two pictures: every key up, and every key pushed in with its light
+	on. Each key shows its own part of the second while it is down.
 
 	The tape is laid out in the still's own pixels, however large the card.
 -->
@@ -33,18 +34,11 @@
 	import '@fontsource/covered-by-your-grace/latin-400.css';
 	import '@fontsource/covered-by-your-grace/latin-ext-400.css';
 	import { onMount, untrack } from 'svelte';
-	import FastForwardIcon from 'phosphor-svelte/lib/FastForwardIcon';
-	import PlayIcon from 'phosphor-svelte/lib/PlayIcon';
-	import RewindIcon from 'phosphor-svelte/lib/RewindIcon';
-	import StopIcon from 'phosphor-svelte/lib/StopIcon';
 	import type { PublicAlbum } from '#lib/albums/types.ts';
 	import { formatClock } from '#lib/albums/format.ts';
 	import { Playback, SKIP_SECONDS } from '#lib/albums/playback.svelte.ts';
-	import keyForward from '#lib/assets/cassette/key-forward.webp';
-	import keyPlay from '#lib/assets/cassette/key-play.webp';
-	import keyRewind from '#lib/assets/cassette/key-rewind.webp';
-	import keyStop from '#lib/assets/cassette/key-stop.webp';
-	import lamp from '#lib/assets/cassette/lamp.webp';
+	import keysDown from '#lib/assets/cassette/keys-down.webp';
+	import keysUp from '#lib/assets/cassette/keys-up.webp';
 	import tape from '#lib/assets/cassette/tape.webp';
 	import wheels from '#lib/assets/cassette/wheels.webp';
 	import Equalizer from '#lib/components/Equalizer.svelte';
@@ -387,6 +381,7 @@
 			suppressClick = false;
 			return;
 		}
+		tap(direction < 0 ? 'rewind' : 'forward');
 		const back = here.time > RESTART_AFTER ? here.index : here.index - 1;
 		const index = direction < 0 ? Math.max(0, back) : here.index + 1;
 		if (index < playback.tracks.length) goTo({ index, time: 0 }, running);
@@ -409,6 +404,53 @@
 
 	/** Where the label's ruled lines start and run out, and the writing has to. */
 	const LINE = { from: 92, to: 930 };
+
+	// --- The deck's keys ---------------------------------------------------------------
+
+	/**
+	 * The controls are from an image of a TELEFUNKEN HIFI CASSETTENDECK HC 750M,
+	 * without its record and pause keys. The size is the picture's own pixels.
+	 */
+	const KEYS = { width: 1071, height: 275 };
+	/** Where each key's part of the picture starts and ends. */
+	const KEY_SPANS = {
+		stop: [0, 268],
+		rewind: [268, 537],
+		play: [537, 804],
+		forward: [804, 1071]
+	};
+	type Key = keyof typeof KEY_SPANS;
+
+	/** Put a key over its part of the photo, and line up its picture of being down. */
+	function keyStyle(key: Key) {
+		const [from, to] = KEY_SPANS[key];
+		const width = to - from;
+		return [
+			`left: ${(from / KEYS.width) * 100}%`,
+			`width: ${(width / KEYS.width) * 100}%`,
+			`--size: ${(KEYS.width / width) * 100}% 100%`,
+			`--at: ${(from / (KEYS.width - width)) * 100}% 0`
+		].join(';');
+	}
+
+	/** A key just tapped, kept down long enough for its light to be seen. */
+	let tapped = $state<Key | null>(null);
+	let tapTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function tap(key: Key) {
+		tapped = key;
+		clearTimeout(tapTimer);
+		tapTimer = setTimeout(() => (tapped = null), 250);
+	}
+
+	function pressPlay() {
+		if (!running) toggle();
+	}
+
+	function pressStop() {
+		tap('stop');
+		if (running) toggle();
+	}
 
 	/** Squeeze handwriting that would run past the end of its line, as anyone does
 	 *  on finding the title longer than the label. Measured again once the pen's
@@ -460,6 +502,7 @@
 		);
 		return () => {
 			clearTimeout(holdTimer);
+			clearTimeout(tapTimer);
 			stop();
 		};
 	});
@@ -498,34 +541,33 @@
 
 	<!-- The deck's keys -->
 	<div class="mt-2 flex shrink-0 justify-center">
-		<div class="deck grid grid-cols-4">
-			{@render windKey(-1, 'Rewind', 'Rew')}
+		<div class="deck relative" style:--keys-down="url({keysDown})">
+			<img
+				src={keysUp}
+				alt=""
+				width={KEYS.width}
+				height={KEYS.height}
+				draggable="false"
+				class="block h-auto w-full"
+			/>
+			<button
+				type="button"
+				class="key"
+				class:down={tapped === 'stop'}
+				style={keyStyle('stop')}
+				aria-label="Stop"
+				onclick={pressStop}
+			></button>
+			{@render windKey(-1, 'rewind', 'Rewind')}
 			<button
 				type="button"
 				class="key"
 				class:down={running || (winding && resumes)}
-				style:--face="url({keyPlay})"
+				style={keyStyle('play')}
 				aria-label="Play"
-				aria-pressed={running}
-				onclick={() => {
-					if (!running) toggle();
-				}}
-			>
-				<span class="print"><PlayIcon weight="fill" /><span class="name">Play</span></span>
-				<img src={lamp} alt="" class="lamp" />
-			</button>
-			<button
-				type="button"
-				class="key"
-				style:--face="url({keyStop})"
-				aria-label="Stop"
-				onclick={() => {
-					if (running) toggle();
-				}}
-			>
-				<span class="print"><StopIcon weight="fill" /><span class="name">Stop</span></span>
-			</button>
-			{@render windKey(1, 'Fast forward', 'F.Fwd')}
+				onclick={pressPlay}
+			></button>
+			{@render windKey(1, 'forward', 'Fast forward')}
 		</div>
 	</div>
 
@@ -583,28 +625,19 @@
 	</ol>
 </div>
 
-{#snippet windKey(direction: Direction, label: string, name: string)}
+{#snippet windKey(direction: Direction, key: 'rewind' | 'forward', label: string)}
 	<button
 		type="button"
 		class="key"
-		class:down={winding === direction}
-		style:--face="url({direction < 0 ? keyRewind : keyForward})"
+		class:down={winding === direction || tapped === key}
+		style={keyStyle(key)}
 		aria-label={label}
 		onpointerdown={(e) => onWindDown(e, direction)}
 		onpointerup={onWindUp}
 		onpointercancel={onWindUp}
 		onclick={() => onWindClick(direction)}
 		oncontextmenu={(e) => e.preventDefault()}
-	>
-		<span class="print">
-			{#if direction < 0}
-				<RewindIcon weight="fill" />
-			{:else}
-				<FastForwardIcon weight="fill" />
-			{/if}
-			<span class="name">{name}</span>
-		</span>
-	</button>
+	></button>
 {/snippet}
 
 <style>
@@ -614,7 +647,7 @@
 	/* The tape and the keys under it are one deck, so one width. As wide as the
 	   card, unless that would crowd out the tracklist on a short one. */
 	.player > * {
-		--deck-width: min(100cqw, 52cqh * 1008 / 626);
+		--deck-width: min(100cqw, 75cqh);
 	}
 	.cassette {
 		/* The shell's own corners. */
@@ -622,102 +655,51 @@
 		overflow: hidden;
 		box-shadow: 0 1px 4px rgb(60 35 10 / 0.45);
 	}
-	/* The keys stand straight on the card, with nothing behind them. */
 	.deck {
 		width: var(--deck-width);
-		gap: 4px;
-	}
-	/* A flat key with a picture of matte metal for its face. Up, its front edge
-	   shows below; down, the key drops onto it, with no change of color. */
-	.key {
-		--edge: 4px;
-		position: relative;
-		height: clamp(1.75rem, 11cqh, 3.25rem);
-		margin-bottom: var(--edge);
 		border-radius: 3px;
-		background: var(--face) center / 100% 100%;
-		box-shadow:
-			0 var(--edge) 0 #857e70,
-			0 calc(var(--edge) + 1px) 3px rgb(60 35 10 / 0.4);
-		font-size: clamp(0.8rem, 4.4cqh, 1.25rem);
+		overflow: hidden;
+		box-shadow: 0 1px 4px rgb(60 35 10 / 0.45);
+	}
+	.key {
+		position: absolute;
+		top: 0;
+		height: 100%;
 		cursor: pointer;
 		/* Held to wind: no zoom on a double tap, and no callout on a long press. */
 		touch-action: manipulation;
 		-webkit-touch-callout: none;
 		-webkit-tap-highlight-color: transparent;
-		transition:
-			transform 70ms ease-out,
-			box-shadow 70ms ease-out;
 	}
-	.key:active,
-	.key.down {
-		transform: translateY(calc(var(--edge) - 1px));
-		box-shadow:
-			0 1px 0 #857e70,
-			0 1px 2px rgb(60 35 10 / 0.4);
+	/* The key's picture of being down, its light on. Always there but unseen, so it
+	   is loaded by the first press. It goes on at once and fades, as a lamp does. */
+	.key::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: var(--keys-down) var(--at) / var(--size) no-repeat;
+		opacity: 0;
+		transition: opacity 160ms ease-out;
+	}
+	.key:active::before,
+	.key.down::before {
+		opacity: 1;
+		transition: none;
 	}
 	.key:focus-visible {
 		outline: 2px solid #d9481f;
-		outline-offset: 1px;
-	}
-	/* Printed on the metal, so its grain shows through the ink. */
-	.print {
-		display: flex;
-		height: 100%;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 1px;
-		color: #1c1812;
-		opacity: 0.86;
-		mix-blend-mode: multiply;
-	}
-	.name {
-		font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-		font-size: 0.5625rem;
-		line-height: 1;
-		font-weight: 600;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-	}
-	/* A lamp in the play key, lit while it is down. */
-	.lamp {
-		position: absolute;
-		top: 6px;
-		right: 7px;
-		width: 8px;
-		height: 5px;
-		border-radius: 1px;
-		box-shadow: 0 0 0 1px rgb(20 12 4 / 0.75);
-		filter: brightness(0.3) saturate(0.7);
-		transition: filter 120ms;
-	}
-	.down .lamp {
-		filter: none;
-		box-shadow:
-			0 0 0 1px rgb(20 12 4 / 0.75),
-			0 0 6px 1px rgb(255 74 28 / 0.75);
+		outline-offset: -2px;
 	}
 	/* A phone on its side: the tracklist needs the room more. The keys keep a
 	   width a thumb can hit. */
 	@container (height < 260px) {
 		.player > * {
-			--deck-width: min(100cqw, 36cqh * 1008 / 626);
+			--deck-width: min(100cqw, 32cqh * 1008 / 626);
 		}
 		.deck {
 			width: max(var(--deck-width), min(100cqw, 10rem));
 		}
 		.hint {
-			display: none;
-		}
-		.lamp {
-			top: 4px;
-			right: 4px;
-			width: 4px;
-			height: 3px;
-		}
-		/* No room for both: the symbols say it. */
-		.name {
 			display: none;
 		}
 	}
