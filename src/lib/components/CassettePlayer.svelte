@@ -23,8 +23,8 @@
 	turn of the filmed ones, so the light on them holds still as they go round.
 	The footage's label was blanked out, and the album's name is written there.
 
-	The keys are pictures too, cut from the brushed metal lid of the same deck, each
-	from its own stretch so that no two have the same grain. The lamp in the play
+	The keys' faces are pictures too: a flat, matte metal with the grain of the same
+	deck's lid, each from its own stretch so that no two are alike. The lamp in the play
 	key is one of the deck's level lights.
 
 	The tape is laid out in the still's own pixels, however large the card.
@@ -627,21 +627,19 @@
 		width: var(--deck-width);
 		gap: 4px;
 	}
-	/* A picture of a metal key, its beveled edges kept to size while its face
-	   stretches to fit. Down, it sinks toward the card and falls into shade. */
+	/* A flat key with a picture of matte metal for its face. Up, its front edge
+	   shows below; down, the key drops onto it, with no change of color. */
 	.key {
-		--bevel: clamp(4px, 1.3cqh, 8px);
+		--edge: 4px;
 		position: relative;
-		height: clamp(1.75rem, 11cqh, 3.5rem);
-		/* Without a border, a browser may leave the border image out. */
-		border: 1px solid transparent;
-		border-image: var(--face) 17 14 20 14 fill / var(--bevel) calc(var(--bevel) * 0.85)
-			calc(var(--bevel) * 1.15) calc(var(--bevel) * 0.85);
-		border-radius: calc(var(--bevel) * 1.1);
+		height: clamp(1.75rem, 11cqh, 3.25rem);
+		margin-bottom: var(--edge);
+		border-radius: 3px;
+		background: var(--face) center / 100% 100%;
 		box-shadow:
-			0 1px 1px rgb(40 25 10 / 0.5),
-			0 3px 5px rgb(60 35 10 / 0.4);
-		font-size: clamp(0.8rem, 4cqh, 1.25rem);
+			0 var(--edge) 0 #857e70,
+			0 calc(var(--edge) + 1px) 3px rgb(60 35 10 / 0.4);
+		font-size: clamp(0.8rem, 4.4cqh, 1.25rem);
 		cursor: pointer;
 		/* Held to wind: no zoom on a double tap, and no callout on a long press. */
 		touch-action: manipulation;
@@ -651,25 +649,12 @@
 			transform 70ms ease-out,
 			box-shadow 70ms ease-out;
 	}
-	/* The shade over a key that is down. */
-	.key::after {
-		content: '';
-		position: absolute;
-		inset: -1px;
-		border-radius: inherit;
-		background: rgb(30 20 8 / 0.26);
-		box-shadow: inset 0 2px 5px rgb(20 12 4 / 0.6);
-		opacity: 0;
-		transition: opacity 70ms ease-out;
-	}
 	.key:active,
 	.key.down {
-		transform: translateY(2px);
-		box-shadow: 0 0 1px rgb(40 25 10 / 0.7);
-	}
-	.key:active::after,
-	.key.down::after {
-		opacity: 1;
+		transform: translateY(calc(var(--edge) - 1px));
+		box-shadow:
+			0 1px 0 #857e70,
+			0 1px 2px rgb(60 35 10 / 0.4);
 	}
 	.key:focus-visible {
 		outline: 2px solid #d9481f;
@@ -695,12 +680,11 @@
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
 	}
-	/* A lamp in the play key, lit while it is down. Over the shade, not under it. */
+	/* A lamp in the play key, lit while it is down. */
 	.lamp {
 		position: absolute;
-		z-index: 1;
-		top: calc(var(--bevel) + 2px);
-		right: calc(var(--bevel) + 3px);
+		top: 6px;
+		right: 7px;
 		width: 8px;
 		height: 5px;
 		border-radius: 1px;
@@ -727,8 +711,8 @@
 			display: none;
 		}
 		.lamp {
-			top: calc(var(--bevel) + 1px);
-			right: calc(var(--bevel) + 1px);
+			top: 4px;
+			right: 4px;
 			width: 4px;
 			height: 3px;
 		}
