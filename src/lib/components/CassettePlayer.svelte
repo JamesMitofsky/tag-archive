@@ -4,10 +4,10 @@
 	back and forth, right for forward, as on a seek bar. While it is stopped, a
 	play mark sits in its window.
 
-	The whole album is one side of tape, so its place in the album is how much is
-	wound on each reel, and winding runs on from one track into the next. Playing
-	a track from the list winds the reels to it. The brighter rings in the wound
-	tape are the gaps between tracks, spaced by their lengths.
+	The whole album is one side of tape, so winding runs on from one track into
+	the next, and playing a track from the list spins the reels on the way to it.
+	The reels are for looks, not a gauge: both stay fairly full wherever the music
+	is, and so both turn at one slow speed.
 
 	The music rides on the motor: as the tape gets up to speed it rises to pitch
 	and fades in, and as it stops it sags and fades out. On iOS, which allows
@@ -58,13 +58,16 @@
 
 	const W = 100;
 	const H = 64;
-	/** The reels' centers: the left feeds the tape, the right takes it up. */
+	/** The reels' centers. */
 	const LEFT = 28.75;
 	const RIGHT = 71.25;
 	const REEL_Y = 29.5;
-	/** A reel's radius with no tape on it, and with all of it. */
-	const R_EMPTY = 7.6;
-	const R_FULL = 25;
+	/** The hub's radius, and that of the tape wound on it: about as full as both
+	 *  reels can be at once without touching. */
+	const R_HUB = 7.6;
+	const R_TAPE = 20;
+	/** Faint rings in the wound tape, where its layers catch the light. */
+	const RINGS = [10.4, 12.3, 15.6, 18.1];
 	/** The window in the label that the reels show through. */
 	const WINDOW = { x: 17, y: 20, width: 66, height: 19 };
 
@@ -75,11 +78,6 @@
 		[3.6, 60.4, 80],
 		[96.4, 60.4, 10]
 	];
-
-	/** A reel's radius with this fraction of the tape on it. Its area, not its
-	 *  radius, is what grows evenly with the tape. */
-	const radiusFor = (wound: number) =>
-		Math.sqrt(R_EMPTY ** 2 + wound * (R_FULL ** 2 - R_EMPTY ** 2));
 
 	// --- Where on the tape the music is ----------------------------------------------
 
@@ -127,9 +125,6 @@
 
 	const here = $derived<Place>({ index: playback.index, time: playback.currentTime });
 
-	/** Where the gaps between tracks fall, as fractions of the tape. */
-	const trackGaps = $derived(starts?.slice(1).map((start) => start / sideLength) ?? []);
-
 	/** Move to a place, playing on from there or not. */
 	function goTo(place: Place, playOn: boolean) {
 		const autoplay = playOn && !isEnd(place);
@@ -146,26 +141,26 @@
 
 	// --- The motor -------------------------------------------------------------------
 
-	/** Tape speed when playing, in viewBox units a second. A real one passes
-	 *  almost half the cassette's width a second, which looks frantic here. */
-	const SPEED = 26;
+	/** How fast the reels turn when playing, in degrees a second: a turn every
+	 *  eight seconds. A real one takes two or three, which looks frantic here. */
+	const SPEED = 45;
 	/** How fast the motor closes on its target speed, per second. Both are quick:
 	 *  the reels weigh little, and a tap should be answered at once. */
 	const SPIN_UP = 7;
 	const WIND_DOWN = 4.5;
-	/** How fast the reels catch up with a jump to another place, per second, and
-	 *  the most tape that is seen to pass a second while they do. */
+	/** How fast the reels catch up with a jump to another place, per second, how
+	 *  far they would turn for the whole tape, and the fastest they are seen to
+	 *  turn while they do, in degrees and degrees a second. */
 	const CATCH_UP = 5;
-	const WHIR = 200;
+	const WHOLE_TAPE = 6000;
+	const WHIR = 360;
 	/** A jump shorter than this fraction of the tape is taken up without a whir. */
 	const JUMP = 0.004;
 
-	/** The reels' turns so far, in degrees, and the fraction wound onto the right. */
-	let leftAngle = $state(0);
-	let rightAngle = $state(0);
-	let wound = $state(0);
-	const leftRadius = $derived(radiusFor(1 - wound));
-	const rightRadius = $derived(radiusFor(wound));
+	/** Both reels' turn so far, in degrees. Counterclockwise, so it runs down. */
+	let angle = $state(0);
+	/** The fraction of the tape the reels have caught up to. */
+	let reeledTo = 0;
 
 	let velocity = 0;
 	/** Asked to stop: the music keeps playing, slowing and fading, while the
@@ -173,12 +168,9 @@
 	let stopping = $state(false);
 	const running = $derived(!playback.paused && !stopping);
 
-	/** Pass a length of tape from the left reel to the right (or back, if
-	 *  negative). Both turn counterclockwise, the emptier one faster. */
-	function passTape(length: number) {
-		const turn = (radius: number) => ((length / radius) * 180) / Math.PI;
-		leftAngle = (leftAngle - turn(leftRadius)) % 360;
-		rightAngle = (rightAngle - turn(rightRadius)) % 360;
+	/** Turn both reels forward by some degrees (or back, if negative). */
+	function turnReels(degrees: number) {
+		angle = (angle - degrees) % 360;
 	}
 
 	/** The music's speed for the motor's, as a fraction of normal. */
@@ -224,16 +216,16 @@
 			velocity += (target - velocity) * (1 - Math.exp(-dt * rate));
 			if (Math.abs(target - velocity) < 0.1) velocity = target;
 			if (!winding) {
-				const behind = fractionAt(here) - wound;
+				const behind = fractionAt(here) - reeledTo;
 				if (Math.abs(behind) > JUMP) {
 					const step = behind * (1 - Math.exp(-dt * CATCH_UP));
-					wound += step;
-					// As much tape as that takes, up to what the eye can follow.
-					passTape(Math.max(-WHIR * dt, Math.min(WHIR * dt, step * 2000)));
+					reeledTo += step;
+					// As many turns as that takes, up to what the eye can follow.
+					turnReels(Math.max(-WHIR * dt, Math.min(WHIR * dt, step * WHOLE_TAPE)));
 				} else {
-					wound += behind;
+					reeledTo += behind;
 				}
-				if (velocity !== 0) passTape(velocity * dt);
+				if (velocity !== 0) turnReels(velocity * dt);
 			}
 			// Also while paused: whatever starts it next (the lock screen, a track
 			// in the list) then starts where the motor is and comes up from there.
@@ -271,8 +263,8 @@
 
 	/** Seconds of music in a drag across the cassette's whole width. */
 	const SECONDS_PER_WIDTH = 90;
-	/** How much further the tape is seen to pass than the finger moves. */
-	const GEARING = 3;
+	/** How far the reels turn in such a drag, in degrees. */
+	const DEGREES_PER_WIDTH = 860;
 	/** How far a press may stray, in CSS pixels, and still be a tap. */
 	const TAP_SLOP = 8;
 
@@ -335,8 +327,8 @@
 			windSeconds -= moved * SECONDS_PER_WIDTH;
 			return;
 		}
-		wound = fractionAt(after);
-		passTape(moved * W * GEARING);
+		reeledTo = fractionAt(after);
+		turnReels(moved * DEGREES_PER_WIDTH);
 	}
 
 	function onTapeUp() {
@@ -432,8 +424,8 @@
 
 	onMount(() => {
 		const stop = playback.start();
-		// Already wound to the remembered place, rather than winding there on opening.
-		wound = fractionAt(here);
+		// Already at the remembered place, rather than winding there on opening.
+		reeledTo = fractionAt(here);
 		return stop;
 	});
 </script>
@@ -618,8 +610,8 @@
 				<!-- The window, and the reels behind it -->
 				<g clip-path="url(#window-{album.id})">
 					<rect {...WINDOW} fill="#a58c66" />
-					{@render reel(LEFT, leftRadius, leftAngle, (gap) => (gap > wound ? 1 - gap : null))}
-					{@render reel(RIGHT, rightRadius, rightAngle, (gap) => (gap < wound ? gap : null))}
+					{@render reel(LEFT)}
+					{@render reel(RIGHT)}
 					<rect {...WINDOW} fill="url(#glint-{album.id})" />
 				</g>
 				<rect {...WINDOW} rx="2" fill="none" stroke="#2a1a0e" stroke-width="0.9" />
@@ -700,24 +692,21 @@
 	</ol>
 </div>
 
-{#snippet reel(cx: number, r: number, angle: number, ringAt: (gap: number) => number | null)}
-	<circle {cx} cy={REEL_Y} {r} fill="#3b2116" />
-	{#each trackGaps as gap, i (i)}
-		{@const ring = ringAt(gap)}
-		{#if ring != null}
-			<circle
-				{cx}
-				cy={REEL_Y}
-				r={radiusFor(ring)}
-				fill="none"
-				stroke="white"
-				stroke-opacity="0.22"
-				stroke-width="0.35"
-			/>
-		{/if}
+{#snippet reel(cx: number)}
+	<circle {cx} cy={REEL_Y} r={R_TAPE} fill="#3b2116" />
+	{#each RINGS as r (r)}
+		<circle
+			{cx}
+			cy={REEL_Y}
+			{r}
+			fill="none"
+			stroke="white"
+			stroke-opacity="0.1"
+			stroke-width="0.35"
+		/>
 	{/each}
 	<g transform="rotate({angle} {cx} {REEL_Y})">
-		<circle {cx} cy={REEL_Y} r={R_EMPTY} fill="#eadbb8" />
+		<circle {cx} cy={REEL_Y} r={R_HUB} fill="#eadbb8" />
 		<circle {cx} cy={REEL_Y} r="5" fill="#1d130c" />
 		{#each [0, 60, 120, 180, 240, 300] as turn (turn)}
 			<rect
