@@ -153,7 +153,12 @@ export class Playback {
 	}
 
 	pause() {
-		this.#audio?.pause();
+		const audio = this.#audio;
+		if (!audio) return;
+		audio.pause();
+		// The `pause` event comes a moment later; until then this would still read
+		// as playing to whoever just paused it.
+		this.paused = audio.paused;
 	}
 
 	/** Set how loud it plays, 0–1, where the browser allows (see `canSetLevel`). */

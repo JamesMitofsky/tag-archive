@@ -1,8 +1,9 @@
 <!--
-	An album played in place, on its opened card, as a cassette tape. There is no
-	play button: tap the tape to start and stop it, and drag it sideways to wind
-	back and forth, right for forward, as on a seek bar. While it is stopped, a
-	play mark sits in its window.
+	An album played in place, on its opened card, as a cassette tape. The tape is
+	only to look at. It is worked by the keys below it, as on a stereo's tape
+	deck: play stays down while the music plays and stop lets it up, and rewind
+	and fast forward change track when tapped and wind the tape while held. The
+	light over a key is on while it is down.
 
 	The whole album is one side of tape, so winding runs on from one track into
 	the next, and playing a track from the list spins the reels on the way to it.
@@ -23,7 +24,11 @@
 	turn of the filmed ones, so the light on them holds still as they go round.
 	The footage's label was blanked out, and the album's name is written there.
 
-	Everything is laid out in the still's own pixels, however large the card.
+	The keys are from a photo of a Telefunken deck (see `KEYS`), roughly cut and
+	pasted into two pictures: every key up, and every key pushed in with its light
+	on. Each key shows its own part of the second while it is down.
+
+	The tape is laid out in the still's own pixels, however large the card.
 -->
 <script lang="ts">
 	import '@fontsource/covered-by-your-grace/latin-400.css';
@@ -32,6 +37,8 @@
 	import type { PublicAlbum } from '#lib/albums/types.ts';
 	import { formatClock } from '#lib/albums/format.ts';
 	import { Playback, SKIP_SECONDS } from '#lib/albums/playback.svelte.ts';
+	import keysDown from '#lib/assets/cassette/keys-down.webp';
+	import keysUp from '#lib/assets/cassette/keys-up.webp';
 	import tape from '#lib/assets/cassette/tape.webp';
 	import wheels from '#lib/assets/cassette/wheels.webp';
 	import Equalizer from '#lib/components/Equalizer.svelte';
@@ -59,8 +66,6 @@
 
 	const W = 1008;
 	const H = 626;
-	/** The middle of the tape's window, where the play mark sits. */
-	const MIDDLE = { x: 504, y: 281 };
 
 	/** `wheels.webp` holds each wheel at evenly spaced points of one turn, the left
 	 *  wheel's first, in square frames read across and then down. */
@@ -224,7 +229,7 @@
 		}
 	}
 
-	/** Tap, Space, Enter: stop if playing, else start (or catch a tape that is
+	/** Stop if playing, else start (or catch a tape that is
 	 *  stopping and bring it back up). */
 	function toggle() {
 		if (running) {
@@ -255,7 +260,8 @@
 			const rate = target > velocity ? SPIN_UP : WIND_DOWN;
 			velocity += (target - velocity) * (1 - Math.exp(-dt * rate));
 			if (Math.abs(target - velocity) < 0.1) velocity = target;
-			if (!winding) {
+			if (winding) wind(dt);
+			else {
 				const behind = fractionAt(here) - reeledTo;
 				if (Math.abs(behind) > JUMP) {
 					const step = behind * (1 - Math.exp(-dt * CATCH_UP));
@@ -298,92 +304,87 @@
 		};
 	});
 
-	// --- Winding by hand -------------------------------------------------------------
+	// --- Rewind and fast forward -----------------------------------------------------
 
-	/** Seconds of music in a drag across the cassette's whole width. */
-	const SECONDS_PER_WIDTH = 90;
-	/** How far the reels turn in such a drag, in degrees. */
-	const DEGREES_PER_WIDTH = 860;
-	/** How far a press may stray, in CSS pixels, and still be a tap. */
-	const TAP_SLOP = 8;
+	/** How long a key is held before it winds rather than changing track. */
+	const HOLD_MS = 300;
+	/** Seconds of music wound past in a second, at first and once it has got
+	 *  going, and how long that takes. Slow at first, to land on a spot nearby. */
+	const WIND_FROM = 12;
+	const WIND_TO = 60;
+	const WIND_RAMP = 2.5;
+	/** A rewind this far into a track goes back to its start, not to the one before. */
+	const RESTART_AFTER = 3;
 
-	let cassette: HTMLDivElement;
+	type Direction = -1 | 1;
 
-	// A press that barely moves is a tap (handled as a click, so iOS counts it as
-	// the gesture that may start audio); one that moves sideways stops the music
-	// and winds, and the music picks up where the tape is let go.
-	let winding = $state(false);
-	let held = false;
-	let pressed = { x: 0, y: 0 };
-	let lastX = 0;
-	let widthPx = 1;
+	/** Which way the tape is being wound, or 0 while it is not. */
+	let winding = $state<Direction | 0>(0);
 	let windFrom: Place = { index: 0, time: 0 };
 	let windSeconds = $state(0);
-	let wasPlaying = false;
+	let windingFor = 0;
+	/** Whether the music picks up again where the tape is let go. */
+	let resumes = $state(false);
+	let holdTimer: ReturnType<typeof setTimeout> | undefined;
+	/** The click that ends a hold is not a tap as well. */
 	let suppressClick = false;
 
 	const windTarget = $derived(winding ? placeFrom(windFrom, windSeconds) : here);
 
-	function onTapeDown(e: PointerEvent) {
+	function onWindDown(e: PointerEvent, direction: Direction) {
 		if (!e.isPrimary || e.button !== 0) return;
+		// The key stays held if the finger slides off it, and is always let go.
 		(e.currentTarget as Element).setPointerCapture(e.pointerId);
-		pressed = { x: e.clientX, y: e.clientY };
-		widthPx = cassette.getBoundingClientRect().width || 1;
-		held = true;
-		// Whether a click follows a press that moved varies by browser, so a stale
-		// flag must not swallow the next real tap.
 		suppressClick = false;
+		clearTimeout(holdTimer);
+		holdTimer = setTimeout(() => startWinding(direction), HOLD_MS);
 	}
 
-	function onTapeMove(e: PointerEvent) {
-		if (!held) return;
-		if (!winding) {
-			const dx = Math.abs(e.clientX - pressed.x);
-			const dy = Math.abs(e.clientY - pressed.y);
-			if (Math.max(dx, dy) <= TAP_SLOP) return;
-			// No longer a tap, whichever way it went.
-			suppressClick = true;
-			if (dx <= TAP_SLOP) return;
-			// Wind from here on, so the slop isn't made up in one jump.
-			lastX = e.clientX;
-			windFrom = here;
-			windSeconds = 0;
-			// A tape caught while stopping was on its way to being paused.
-			wasPlaying = running;
-			stopping = false;
-			winding = true;
-			playback.pause();
-			return;
-		}
-		const moved = (e.clientX - lastX) / widthPx;
-		lastX = e.clientX;
+	function startWinding(direction: Direction) {
+		suppressClick = true;
+		windFrom = here;
+		windSeconds = 0;
+		windingFor = 0;
+		// A tape caught while stopping was on its way to being paused.
+		resumes = running;
+		winding = direction;
+		// Faded out where it can be, rather than cut off.
+		if (running && playback.canSetLevel) stopping = true;
+		else playback.pause();
+	}
+
+	/** Wind on for a frame. */
+	function wind(dt: number) {
+		windingFor += dt;
+		const rate = WIND_FROM + (WIND_TO - WIND_FROM) * Math.min(1, windingFor / WIND_RAMP);
 		const before = windTarget;
-		windSeconds += moved * SECONDS_PER_WIDTH;
+		windSeconds += winding * rate * dt;
 		const after = windTarget;
-		// At either end the tape is taut: the reels stop turning, and turning back
-		// takes hold at once instead of first undoing the overshoot.
-		if (after.index === before.index && after.time === before.time) {
-			windSeconds -= moved * SECONDS_PER_WIDTH;
-			return;
-		}
+		// At either end the tape is taut, and the reels stop turning.
+		if (after.index === before.index && after.time === before.time) return;
 		reeledTo = fractionAt(after);
-		turnReels(moved * DEGREES_PER_WIDTH);
+		turnReels(winding * WHIR * dt);
 	}
 
-	function onTapeUp() {
-		held = false;
+	function onWindUp() {
+		clearTimeout(holdTimer);
 		if (!winding) return;
 		const target = windTarget;
-		winding = false;
-		goTo(target, wasPlaying);
+		winding = 0;
+		stopping = false;
+		goTo(target, resumes);
 	}
 
-	function onTapeClick() {
+	/** Tapped, or pressed from the keyboard: change track. */
+	function onWindClick(direction: Direction) {
 		if (suppressClick) {
 			suppressClick = false;
 			return;
 		}
-		toggle();
+		tap(direction < 0 ? 'rewind' : 'forward');
+		const back = here.time > RESTART_AFTER ? here.index : here.index - 1;
+		const index = direction < 0 ? Math.max(0, back) : here.index + 1;
+		if (index < playback.tracks.length) goTo({ index, time: 0 }, running);
 	}
 
 	// --- What it says underneath ---------------------------------------------------
@@ -403,6 +404,53 @@
 
 	/** Where the label's ruled lines start and run out, and the writing has to. */
 	const LINE = { from: 92, to: 930 };
+
+	// --- The deck's keys ---------------------------------------------------------------
+
+	/**
+	 * The controls are from an image of a TELEFUNKEN HIFI CASSETTENDECK HC 750M,
+	 * without its record and pause keys. The size is the picture's own pixels.
+	 */
+	const KEYS = { width: 1071, height: 275 };
+	/** Where each key's part of the picture starts and ends. */
+	const KEY_SPANS = {
+		stop: [0, 268],
+		rewind: [268, 537],
+		play: [537, 804],
+		forward: [804, 1071]
+	};
+	type Key = keyof typeof KEY_SPANS;
+
+	/** Put a key over its part of the photo, and line up its picture of being down. */
+	function keyStyle(key: Key) {
+		const [from, to] = KEY_SPANS[key];
+		const width = to - from;
+		return [
+			`left: ${(from / KEYS.width) * 100}%`,
+			`width: ${(width / KEYS.width) * 100}%`,
+			`--size: ${(KEYS.width / width) * 100}% 100%`,
+			`--at: ${(from / (KEYS.width - width)) * 100}% 0`
+		].join(';');
+	}
+
+	/** A key just tapped, kept down long enough for its light to be seen. */
+	let tapped = $state<Key | null>(null);
+	let tapTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function tap(key: Key) {
+		tapped = key;
+		clearTimeout(tapTimer);
+		tapTimer = setTimeout(() => (tapped = null), 250);
+	}
+
+	function pressPlay() {
+		if (!running) toggle();
+	}
+
+	function pressStop() {
+		tap('stop');
+		if (running) toggle();
+	}
 
 	/** Squeeze handwriting that would run past the end of its line, as anyone does
 	 *  on finding the title longer than the label. Measured again once the pen's
@@ -441,12 +489,6 @@
 		e.preventDefault();
 	}
 
-	function onTapeKey(e: KeyboardEvent) {
-		if (e.key !== 'Enter' && e.key !== ' ') return;
-		e.preventDefault();
-		if (!e.repeat) toggle();
-	}
-
 	onMount(() => {
 		const stop = playback.start();
 		// Already at the remembered place, rather than winding there on opening.
@@ -458,21 +500,21 @@
 			() => (sheet = image),
 			() => {}
 		);
-		return stop;
+		return () => {
+			clearTimeout(holdTimer);
+			clearTimeout(tapTimer);
+			stop();
+		};
 	});
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onKeydown} onblur={onWindUp} />
 
 <div class="player flex min-h-0 flex-1 flex-col select-none">
 	<!-- As wide as the card, unless that would crowd out the tracklist on a short
 	     one: then as tall as its share allows. -->
 	<div class="flex shrink-0 justify-center">
-		<div
-			bind:this={cassette}
-			class="cassette relative w-[min(100cqw,60cqh*1008/626)]"
-			style:aspect-ratio="{W} / {H}"
-		>
+		<div class="cassette relative w-(--deck-width)" style:aspect-ratio="{W} / {H}">
 			<img src={tape} alt="" width={W} height={H} draggable="false" class="block size-full" />
 			<canvas
 				bind:this={canvas}
@@ -485,50 +527,47 @@
 				style:height="{(STRIP.height / H) * 100}%"
 			></canvas>
 			<svg viewBox="0 0 {W} {H}" class="absolute inset-0 size-full">
-				<g
-					role="button"
-					tabindex="0"
-					aria-label={running ? 'Pause' : 'Play'}
-					class="tape outline-none"
-					class:winding
-					onpointerdown={onTapeDown}
-					onpointermove={onTapeMove}
-					onpointerup={onTapeUp}
-					onpointercancel={onTapeUp}
-					onclick={onTapeClick}
-					onkeydown={onTapeKey}
-				>
-					<!-- All of the tape answers a press, not only what is drawn here -->
-					<rect width={W} height={H} fill="transparent" />
-					<text {@attach squeezed} class="pen" x={LINE.from} y="136" font-size="62">
-						{labelTitle}
+				<text {@attach squeezed} class="pen" x={LINE.from} y="136" font-size="62">
+					{labelTitle}
+				</text>
+				{#if album.artist}
+					<text {@attach squeezed} class="pen" x={LINE.from} y="181" font-size="42">
+						{album.artist.length > 40 ? `${album.artist.slice(0, 39).trimEnd()}…` : album.artist}
 					</text>
-					{#if album.artist}
-						<text {@attach squeezed} class="pen" x={LINE.from} y="181" font-size="42">
-							{album.artist.length > 40 ? `${album.artist.slice(0, 39).trimEnd()}…` : album.artist}
-						</text>
-					{/if}
-
-					<!-- Stopped: what a tap would do -->
-					<g class="mark" class:shown={!running && !winding}>
-						<circle
-							cx={MIDDLE.x}
-							cy={MIDDLE.y}
-							r="58"
-							fill="#ecd5a3"
-							stroke="#14110c"
-							stroke-width="6"
-						/>
-						<path
-							d="M {MIDDLE.x - 18} {MIDDLE.y - 29} l 50 29 l -50 29 Z"
-							fill="#d9481f"
-							stroke="#d9481f"
-							stroke-width="8"
-							stroke-linejoin="round"
-						/>
-					</g>
-				</g>
+				{/if}
 			</svg>
+		</div>
+	</div>
+
+	<!-- The deck's keys -->
+	<div class="mt-2 flex shrink-0 justify-center">
+		<div class="deck relative" style:--keys-down="url({keysDown})">
+			<img
+				src={keysUp}
+				alt=""
+				width={KEYS.width}
+				height={KEYS.height}
+				draggable="false"
+				class="block h-auto w-full"
+			/>
+			<button
+				type="button"
+				class="key"
+				class:down={tapped === 'stop'}
+				style={keyStyle('stop')}
+				aria-label="Stop"
+				onclick={pressStop}
+			></button>
+			{@render windKey(-1, 'rewind', 'Rewind')}
+			<button
+				type="button"
+				class="key"
+				class:down={running || (winding && resumes)}
+				style={keyStyle('play')}
+				aria-label="Play"
+				onclick={pressPlay}
+			></button>
+			{@render windKey(1, 'forward', 'Fast forward')}
 		</div>
 	</div>
 
@@ -550,7 +589,7 @@
 	{:else}
 		<!-- Keeps its line once played, so the tracklist doesn't jump under a finger. -->
 		<p class="hint mt-1 shrink-0 font-friendly text-gray-400" class:invisible={everPlayed}>
-			Tap the tape to play, or drag it to wind.
+			Tap rewind or fast forward to change track, or hold it to wind.
 		</p>
 	{/if}
 
@@ -586,42 +625,83 @@
 	</ol>
 </div>
 
+{#snippet windKey(direction: Direction, key: 'rewind' | 'forward', label: string)}
+	<button
+		type="button"
+		class="key"
+		class:down={winding === direction || tapped === key}
+		style={keyStyle(key)}
+		aria-label={label}
+		onpointerdown={(e) => onWindDown(e, direction)}
+		onpointerup={onWindUp}
+		onpointercancel={onWindUp}
+		onclick={() => onWindClick(direction)}
+		oncontextmenu={(e) => e.preventDefault()}
+	></button>
+{/snippet}
+
 <style>
 	.player {
 		container-type: size;
 	}
-	/* A phone on its side: the tracklist needs the line more, and the play mark on
-	   the tape says enough. */
-	@container (height < 180px) {
-		.hint {
-			display: none;
-		}
+	/* The tape and the keys under it are one deck, so one width. As wide as the
+	   card, unless that would crowd out the tracklist on a short one. */
+	.player > * {
+		--deck-width: min(100cqw, 75cqh);
 	}
 	.cassette {
-		/* The hand winds the tape; the page must not scroll or zoom under it. */
-		touch-action: none;
 		/* The shell's own corners. */
 		border-radius: 1.6% / 2.576%;
 		overflow: hidden;
 		box-shadow: 0 1px 4px rgb(60 35 10 / 0.45);
-		transition: transform 120ms ease-out;
 	}
-	.tape {
+	.deck {
+		width: var(--deck-width);
+		border-radius: 3px;
+		overflow: hidden;
+		box-shadow: 0 1px 4px rgb(60 35 10 / 0.45);
+	}
+	.key {
+		position: absolute;
+		top: 0;
+		height: 100%;
 		cursor: pointer;
+		/* Held to wind: no zoom on a double tap, and no callout on a long press. */
+		touch-action: manipulation;
+		-webkit-touch-callout: none;
+		-webkit-tap-highlight-color: transparent;
 	}
-	/* Gives under the finger, so a tap is felt before the music comes up. */
-	.cassette:active {
-		transform: scale(0.985);
-	}
-	.tape.winding {
-		cursor: grabbing;
-	}
-	.mark {
+	/* The key's picture of being down, its light on. Always there but unseen, so it
+	   is loaded by the first press. It goes on at once and fades, as a lamp does. */
+	.key::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: var(--keys-down) var(--at) / var(--size) no-repeat;
 		opacity: 0;
 		transition: opacity 160ms ease-out;
 	}
-	.mark.shown {
-		opacity: 0.94;
+	.key:active::before,
+	.key.down::before {
+		opacity: 1;
+		transition: none;
+	}
+	.key:focus-visible {
+		outline: 2px solid #d9481f;
+		outline-offset: -2px;
+	}
+	/* A phone on its side: the tracklist needs the room more. The keys keep a
+	   width a thumb can hit. */
+	@container (height < 260px) {
+		.player > * {
+			--deck-width: min(100cqw, 32cqh * 1008 / 626);
+		}
+		.deck {
+			width: max(var(--deck-width), min(100cqw, 10rem));
+		}
+		.hint {
+			display: none;
+		}
 	}
 	.pen {
 		font-family: 'Covered By Your Grace', var(--font-friendly);
