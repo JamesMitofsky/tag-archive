@@ -38,13 +38,6 @@ export type PlaybackOptions = {
 
 export const SKIP_SECONDS = 15;
 
-/**
- * The slowest `setSpeed` plays. Browsers bound `playbackRate` differently, some
- * throwing and some muting outside their range; a quarter speed is inside all of
- * them, and already slow enough to sound like a tape winding down.
- */
-export const MIN_SPEED = 0.25;
-
 export class Playback {
 	readonly tracks: PlaybackTrack[];
 
@@ -71,15 +64,6 @@ export class Playback {
 	 */
 	canSetLevel = $state(false);
 
-	/**
-	 * Whether `setSpeed` is used. Off wherever `canSetLevel` is, which is to say
-	 * on iOS: there a rate changed every frame made the spin-up lag, and without
-	 * a fade to go with it the bend is the music lurching rather than winding.
-	 * Reading the volume back is the test because it is the one known way that
-	 * WebKit on iOS and iPadOS tells itself apart (an iPad reports itself as a Mac).
-	 */
-	canSetSpeed = $state(false);
-
 	#options: PlaybackOptions;
 	#audio: HTMLAudioElement | null = null;
 	// Restored position to apply once the restored track's metadata is in.
@@ -104,13 +88,6 @@ export class Playback {
 		audio.volume = 0.5;
 		this.canSetLevel = audio.volume === 0.5;
 		audio.volume = 1;
-		this.canSetSpeed = this.canSetLevel;
-		if (this.canSetSpeed) {
-			// A change of speed changes the pitch with it, as a tape's does, rather
-			// than being time-stretched to keep the key. Nothing else changes the speed.
-			audio.preservesPitch = false;
-			(audio as HTMLAudioElement & { webkitPreservesPitch?: boolean }).webkitPreservesPitch = false;
-		}
 
 		const sync = () => {
 			this.currentTime = audio.currentTime;
@@ -186,23 +163,6 @@ export class Playback {
 		const v = Math.min(1, Math.max(0, level));
 		// Skip a no-op write: callers may set it on every animation frame.
 		if (Math.abs(audio.volume - v) > 0.001) audio.volume = v;
-	}
-
-	/** Play at a fraction of normal speed, from `MIN_SPEED` up to 1; pitch moves
-	 *  with it. Does nothing where `canSetSpeed` is off. */
-	setSpeed(speed: number) {
-		const audio = this.#audio;
-		if (!audio || !this.canSetSpeed) return;
-		const rate = Math.min(1, Math.max(MIN_SPEED, speed));
-		if (Math.abs(audio.playbackRate - rate) < 0.002) return;
-		try {
-			// Loading a track resets the rate to the default, so set both: a track
-			// started mid-spin-up must not burst out at full speed for a frame.
-			audio.defaultPlaybackRate = rate;
-			audio.playbackRate = rate;
-		} catch {
-			// Out of this browser's range after all: it plays on at the speed it had.
-		}
 	}
 
 	toggle() {
